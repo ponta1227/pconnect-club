@@ -130,7 +130,7 @@ export default async function ChildrenPage() {
         {kids.length > 0 && (
           <section className="card space-y-3 p-4">
             <h2 className="font-bold">家族を招待</h2>
-            <p className="text-sm text-muted">祖父母や送迎をお願いしている方などを招待できます。招待された方は保護者と同じように予定の確認・連絡・通知の受け取りができます。リンクは1回だけ使えます。</p>
+            <p className="text-sm text-muted">祖父母や送迎をお願いしている方などを招待できます。招待された方は保護者と同じように予定の確認・連絡・通知の受け取りができます。人数の制限はありません。リンクは1人に1つずつ作ってください。</p>
             <FamilyInvite kids={kids.map((k) => ({ id: k.id, full_name: k.full_name }))} />
           </section>
         )}

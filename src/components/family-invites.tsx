@@ -14,7 +14,7 @@ function LinkBox({ url, message }: { url: string; message: string }) {
           LINEで送る
         </a>
       </div>
-      <p className="text-xs text-muted">このリンクは1回だけ使えます。</p>
+      <p className="text-xs text-muted">このリンクは1人だけ使えます。何人でも招待できるので、2人目からは下のボタンで新しいリンクを作ってください。</p>
     </div>
   )
 }
@@ -24,7 +24,15 @@ export function FamilyInvite({ kids }: { kids: { id: string; full_name: string }
   const [url, setUrl] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, start] = useTransition()
-  if (url) return <LinkBox url={url} message="P-CONNECT Jr. の連絡アプリに家族として招待します。" />
+  if (url)
+    return (
+      <div className="space-y-2">
+        <LinkBox url={url} message="P-CONNECT Jr. の連絡アプリに家族として招待します。" />
+        <button className="btn-secondary w-full" onClick={() => setUrl(null)}>
+          ほかの家族用に、もう1つリンクを作る
+        </button>
+      </div>
+    )
   return (
     <div className="space-y-2">
       {kids.length > 1 && (

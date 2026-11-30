@@ -665,4 +665,28 @@ test.describe.serial('主要フロー', () => {
     await expect(admin.getByText(/お子さんを登録していない保護者が/)).toBeVisible()
     await expect(admin.locator('li').filter({ hasText: '未登録の母' }).getByText('お子さん未登録')).toBeVisible()
   })
+
+  test('家族の招待：リンクは続けて何本でも作れて、それぞれ別の人が使える', async ({ browser }) => {
+    await parent.goto('/children')
+    const make = parent.getByRole('button', { name: '家族招待リンクを作る' })
+    const urls: string[] = []
+    for (let i = 0; i < 3; i++) {
+      await make.click()
+      const url = await parent.getByText(/\/join\//).innerText()
+      urls.push(url)
+      await parent.getByRole('button', { name: 'ほかの家族用に、もう1つリンクを作る' }).click()
+    }
+    expect(new Set(urls).size).toBe(3)
+
+    for (const [i, url] of urls.slice(0, 2).entries()) {
+      const { page: fam } = await newUser(browser)
+      await fam.goto(new URL(url).pathname)
+      await fam.locator('input[name=name]').fill(`家族${i + 1}`)
+      await fam.getByRole('button', { name: 'この名前で参加' }).click()
+      await agreeTerms(fam)
+      await finishOnboarding(fam)
+      await fam.goto('/children')
+      await expect(fam.getByText('山田太郎').first()).toBeVisible()
+    }
+  })
 })
