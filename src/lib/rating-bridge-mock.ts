@@ -72,6 +72,10 @@ export function mockBridge(path: string, method: string, body: unknown): unknown
     st.sessions.push(s)
     return { id: s.id }
   }
+  if ((m = path.match(/^\/internal\/(\d+)$/)) && method === 'DELETE') {
+    st.sessions = st.sessions.filter((x) => x.id !== Number(m![1]))
+    return { message: 'ok' }
+  }
   if ((m = path.match(/^\/internal\/(\d+)$/))) {
     const s = st.sessions.find((x) => x.id === Number(m![1]))
     if (!s) throw new Error('部内戦が見つかりません')

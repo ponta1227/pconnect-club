@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { finalizeMatchSession, linkRatingPlayer, searchRatingPlayers, setGameInProgress, setMatchWinner } from '@/app/actions/matches'
+import { deleteMatchSession, finalizeMatchSession, linkRatingPlayer, searchRatingPlayers, setGameInProgress, setMatchWinner } from '@/app/actions/matches'
 
 type Opt = { id: number; name: string; rating: number }
 
@@ -241,6 +241,31 @@ export function FinalizeButton({ sid }: { sid: number }) {
         }}
       >
         {pending ? '反映しています…' : '終わりにして、レーティングに反映する'}
+      </button>
+      {error && <p className="text-sm text-danger">{error}</p>}
+    </div>
+  )
+}
+
+export function DeleteSessionButton({ sid }: { sid: number }) {
+  const [pending, start] = useTransition()
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <div className="space-y-1 text-center">
+      <button
+        type="button"
+        className="btn-ghost btn-sm text-danger"
+        disabled={pending}
+        onClick={() => {
+          if (!window.confirm('このランダムマッチを削除しますか？（対戦と結果がすべて消えます。元に戻せません）')) return
+          start(async () => {
+            setError(null)
+            const r = await deleteMatchSession(sid)
+            if (r?.error) setError(r.error)
+          })
+        }}
+      >
+        {pending ? '削除しています…' : 'このランダムマッチを削除'}
       </button>
       {error && <p className="text-sm text-danger">{error}</p>}
     </div>

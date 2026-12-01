@@ -96,3 +96,16 @@ export async function searchRatingPlayers(q: string): Promise<{ players: { id: n
     return { players: [], error: msg(e) }
   }
 }
+
+/** ランダムマッチを削除する（レーティングに反映する前のものだけ。反映済みは消してもレーティングが戻らないため不可） */
+export async function deleteMatchSession(sid: number): Promise<{ error?: string }> {
+  await admin()
+  try {
+    const s = await ratingBridge.session(sid)
+    if (s.status === 'completed') return { error: 'レーティングに反映済みのランダムマッチは削除できません' }
+    await ratingBridge.remove(sid)
+  } catch (e) {
+    return { error: msg(e) }
+  }
+  redirect('/admin/matches')
+}

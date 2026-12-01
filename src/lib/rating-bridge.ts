@@ -80,6 +80,7 @@ export const ratingBridge = {
   cancel: (sid: number, gameId: number) => call<{ message: string }>(`/internal/${id(sid)}/games/${id(gameId)}/cancel`, { method: 'POST' }),
   reset: (sid: number, gameId: number) => call<{ message: string }>(`/internal/${id(sid)}/games/${id(gameId)}/reset`, { method: 'POST' }),
   nextRound: (sid: number) => call<{ round: number }>(`/internal/${id(sid)}/next-round`, { method: 'POST' }),
+  remove: (sid: number) => call<{ message: string }>(`/internal/${id(sid)}`, { method: 'DELETE' }),
   finalize: (sid: number) => call<{ message: string }>(`/internal/${id(sid)}/finalize`, { method: 'POST' }),
 }
 

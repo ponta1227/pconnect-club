@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { requireAdmin } from '@/lib/auth'
 import { BridgeError, ratingBridge, standings, type MatchSession } from '@/lib/rating-bridge'
 import { Notice, Page, PageHeader } from '@/components/ui'
-import { FinalizeButton, GameCard } from '@/components/matches'
+import { DeleteSessionButton, FinalizeButton, GameCard } from '@/components/matches'
 
 export const metadata = { title: 'ランダムマッチ' }
 
@@ -117,6 +117,7 @@ export default async function MatchSessionPage({ params, searchParams }: PagePro
         )}
 
         {!locked && <FinalizeButton sid={sid} />}
+        {!locked && <DeleteSessionButton sid={sid} />}
         {!locked && <p className="text-xs text-muted">レーティングは「終わりにして反映」を押したときにまとめて計算します（pconnect.jp の部内戦と同じ）。それまでは表示のレートは変わりません。</p>}
       </Page>
     </>

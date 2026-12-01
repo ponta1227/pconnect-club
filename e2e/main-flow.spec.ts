@@ -804,4 +804,16 @@ test.describe.serial('主要フロー', () => {
     await admin.goto('/admin/matches/ranking')
     await expect(admin.locator('tbody')).toContainText('山田花子')
   })
+
+  test('ランダムマッチ：反映前なら削除できる', async () => {
+    await admin.goto('/admin/matches')
+    await admin.locator('summary').filter({ hasText: 'ほかの選手' }).click()
+    for (const n of ['本田司', '佐藤']) await admin.locator('label').filter({ hasText: n }).locator('input').check()
+    await admin.locator('input[name=name]').fill('削除するテスト')
+    await admin.getByRole('button', { name: '選んだ人でランダムマッチを作る' }).click()
+    await expect(admin).toHaveURL(/\/admin\/matches\/\d+/)
+    await admin.getByRole('button', { name: 'このランダムマッチを削除' }).click()
+    await expect(admin).toHaveURL(/\/admin\/matches$/)
+    await expect(admin.getByText('削除するテスト')).toHaveCount(0)
+  })
 })
