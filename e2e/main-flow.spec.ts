@@ -689,4 +689,27 @@ test.describe.serial('主要フロー', () => {
       await expect(fam.getByText('山田太郎').first()).toBeVisible()
     }
   })
+
+  test('ランダムマッチ：管理者が作って、勝者を押し、順位とランキングを見る（pconnect.jp は偽物）', async () => {
+    await admin.goto('/admin')
+    await admin.getByRole('link', { name: /ランダムマッチ・ランキング/ }).click()
+    await expect(admin.getByRole('heading', { name: '今日のランダムマッチを作る' })).toBeVisible()
+    await admin.locator('summary').filter({ hasText: 'ほかの選手' }).click()
+    for (const n of ['山田太郎', '山田花子', '鈴木一郎']) await admin.locator('label').filter({ hasText: n }).locator('input').check()
+    await admin.getByRole('button', { name: '選んだ人でランダムマッチを作る' }).click()
+    await expect(admin).toHaveURL(/\/admin\/matches\/\d+/)
+    const first = admin.locator('details[open] li button').first()
+    const winner = (await first.getAttribute('aria-label'))!.replace('の勝ち', '')
+    await first.click()
+    await expect(admin.getByRole('button', { name: `${winner}の勝ちを取り消す` })).toBeVisible()
+    await admin.getByRole('link', { name: '今日の順位' }).click()
+    await expect(admin.locator('tbody tr').first()).toContainText(winner)
+    await admin.getByRole('button', { name: '終わりにして、レーティングに反映する' }).click()
+    await expect(admin.getByText('レーティングに反映済みです。結果は直せません。')).toBeVisible()
+    await admin.goto('/admin/matches/ranking')
+    await expect(admin.locator('tbody')).toContainText(winner)
+    // 保護者は開けない
+    await parent.goto('/admin/matches')
+    await expect(parent.getByRole('heading', { name: '今日のランダムマッチを作る' })).toHaveCount(0)
+  })
 })

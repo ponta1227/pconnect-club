@@ -14,6 +14,9 @@ export const env = {
   supabaseServiceKey: () => process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
   storageBucket: () => process.env.STORAGE_BUCKET ?? 'club-files',
   cronSecret: () => process.env.CRON_SECRET ?? '',
+  /** pconnect.jp（レーティング管理システム）の連携用の入口と合言葉。URL に mock を入れるとテスト用の偽物を使う */
+  ratingBridgeUrl: () => (process.env.PCONNECT_BRIDGE_URL ?? 'https://pconnect.jp/api/club-bridge').replace(/\/$/, ''),
+  ratingBridgeKey: () => process.env.PCONNECT_BRIDGE_KEY ?? '',
   // 開発用ログイン。本番ビルドでは常に無効。
   /** メールでのログイン（確認コードを送れるとき。開発中は画面にコードを出さずログに出す） */
   emailLoginEnabled: () => !!process.env.RESEND_API_KEY || (process.env.NODE_ENV !== 'production' && process.env.ALLOW_DEV_LOGIN === '1'),

@@ -76,6 +76,12 @@
 - 別々の部屋だった保護者が同じ子でつながると1つにまとめる（メッセージも移す）。管理者でも名前・メンバーの変更や削除はできない。
 - 一覧では、保護者には「スタッフへの連絡」と表示し全体チャットの次に置く。管理者にはお子さんの名前で表示し、まだ何も書かれていない部屋は「まだやりとりのない保護者」にたたむ。
 
+## ランダムマッチ・ランキング（pconnect.jp と連携）
+- 記録とレーティングは pconnect.jp（レーティング管理システム、木村さんのMacの Desktop/app/rating-app、VPSで動く）の「部内戦」にある。クラブのアプリは管理者画面（`/admin/matches`・`/admin/matches/[id]`・`/admin/matches/ranking`）から操作と表示だけをする。**管理者だけ**（保護者・子どもには見せない）。
+- 窓口は `src/lib/rating-bridge.ts`（`PCONNECT_BRIDGE_URL` 既定 https://pconnect.jp/api/club-bridge、合言葉 `PCONNECT_BRIDGE_KEY` をヘッダー x-club-key で送る）。pconnect.jp 側は `routes/club-bridge.js`（合言葉の SHA-256 を `config/club-bridge.json` に置く）。`PCONNECT_BRIDGE_URL=mock` でメモリ上の偽物（`rating-bridge-mock.ts`、E2E とテストで使用）。
+- 参加者は今日到着を記録した子（`src/lib/matches.ts` の `arrivedToday`）。子と pconnect.jp の選手は `children.rating_player_id` でつなぐ（1選手1人、`linkRatingPlayer`）。名前からの推測は `guessPlayer`。
+- 組み方（奇数ラウンド＝ランダム、偶数＝レーティングの近い人）とレーティング計算は pconnect.jp 側のまま。勝者を押す＝submit、もう一度押す＝reset、「終わりにして反映」＝finalize（このときレーティングが動く）。
+
 ## 通知
 `src/lib/notify.ts` の `notifyLater(受信者, 種類, {title, body, url}, opts)` を使う。
 - 種類は `src/lib/notify-kinds.ts`。子どもアカウントには `childOk: true` のときだけ届く（予定の変更・中止のみ）。

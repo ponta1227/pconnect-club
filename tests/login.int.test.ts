@@ -386,6 +386,58 @@ describe('ほかの端末でも同じアカウントを使う（ログイン用�
   })
 })
 
+describe('ランダムマッチ（pconnect.jp の部内戦との連携）', () => {
+  it('管理者だけが使える。作成・勝者の記録・取り消し・反映ができ、お子さんと選手をつなげる', async () => {
+    process.env.PCONNECT_BRIDGE_URL = 'mock'
+    const m = await import('@/app/actions/matches')
+    const { ratingBridge, standings } = await import('@/lib/rating-bridge')
+    const fd = new FormData()
+    for (const id of [2, 3, 4]) fd.append('player_ids', String(id))
+    fd.set('name', 'テストのランダムマッチ')
+    for (const who of [null, 'parentA', 'kidUser'] as const) {
+      as(who)
+      await expect(m.createMatchSession(fd)).rejects.toThrow(/権限|ログイン|Forbidden|Unauthorized|REDIRECT:\/login/i)
+      await expect(m.setMatchWinner(1, 1, 2)).rejects.toThrow()
+      await expect(m.finalizeMatchSession(1)).rejects.toThrow()
+      await expect(m.linkRatingPlayer(ids.taro, 2)).rejects.toThrow()
+    }
+    as('admin')
+    const loc = await m.createMatchSession(fd).catch((e: Error) => e.message)
+    const sid = Number(String(loc).match(/\/admin\/matches\/(\d+)/)?.[1])
+    expect(sid).toBeGreaterThan(0)
+    const s = await ratingBridge.session(sid)
+    expect(s.participants).toHaveLength(3)
+    const g = s.games[0]
+    expect(await m.setMatchWinner(sid, g.id, g.player1_id)).toEqual({})
+    expect(standings(await ratingBridge.session(sid))[0].wins).toBe(1)
+    expect(await m.setMatchWinner(sid, g.id, null)).toEqual({})
+    expect(standings(await ratingBridge.session(sid)).every((p) => p.wins === 0)).toBe(true)
+    await m.setMatchWinner(sid, g.id, g.player2_id)
+    const before = (await ratingBridge.players()).find((p) => p.id === g.player2_id)!.rating
+    expect(await m.finalizeMatchSession(sid)).toEqual({})
+    expect((await ratingBridge.players()).find((p) => p.id === g.player2_id)!.rating).toBeGreaterThan(before)
+
+    // 1人の選手は1人のお子さんにだけつながる
+    expect(await m.linkRatingPlayer(ids.taro, 2)).toEqual({})
+    expect((await m.linkRatingPlayer(ids.hana, 2)).error).toMatch(/すでに/)
+    expect(await m.linkRatingPlayer(ids.taro, null)).toEqual({})
+  })
+
+  it('名前から pconnect.jp の選手を推測する', async () => {
+    const { guessPlayer } = await import('@/lib/matches')
+    const ps = [
+      { id: 1, name: '山田太郎', rating: 1500, affiliation: 'P-CONNECT', label: '', annual_registered: 1 },
+      { id: 2, name: '久保', rating: 1200, affiliation: 'P-CONNECT', label: '', annual_registered: 1 },
+      { id: 3, name: '髙木優月', rating: 1500, affiliation: 'P-CONNECT', label: '', annual_registered: 1 },
+    ]
+    expect(guessPlayer('山田 太郎', ps, new Set())?.id).toBe(1)
+    expect(guessPlayer('高木　優月', ps, new Set())?.id).toBe(3)
+    expect(guessPlayer('久保 歩実', ps, new Set())?.id).toBe(2)
+    expect(guessPlayer('久保 歩実', ps, new Set([2]))).toBeNull()
+    expect(guessPlayer('佐藤 花', ps, new Set())).toBeNull()
+  })
+})
+
 describe('BANDから移行する人の名簿', () => {
   const list = ['山﨑琥珀', '入野　昊', '髙木　優月', '湊 玲皇', '王瑞豪', '渡邉　晴香', '齋藤　暖斗', '持田凌太朗']
 

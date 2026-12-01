@@ -1,0 +1,30 @@
+import 'server-only'
+import { sql } from './db'
+import { startOfJstDay, addDays } from './time'
+import { normalizeName } from './migration-roster'
+import type { RatingPlayer } from './rating-bridge'
+
+/** 今日（日本時間）到着が記録されている子。pconnect.jp の選手とのつながりも返す */
+export async function arrivedToday(now = new Date()) {
+  const start = startOfJstDay(now)
+  const end = addDays(start, 1)
+  return sql<{ id: string; full_name: string; kana: string; rating_player_id: number | null }[]>`
+    select distinct c.id, c.full_name, c.kana, c.rating_player_id
+    from arrivals a join events e on e.id = a.event_id join children c on c.id = a.child_id
+    where a.cancelled_at is null and e.starts_at >= ${start} and e.starts_at < ${end} and c.status = 'active'
+    order by c.kana, c.full_name`
+}
+
+/** 名前から pconnect.jp の選手を探す（フルネームが同じ1人、なければ苗字が同じで1人だけの人） */
+export function guessPlayer(fullName: string, players: RatingPlayer[], taken: Set<number>) {
+  const free = players.filter((p) => !taken.has(p.id))
+  const whole = normalizeName(fullName)
+  const exact = free.filter((p) => normalizeName(p.name) === whole)
+  if (exact.length === 1) return exact[0]
+  const surname = normalizeName(fullName.normalize('NFKC').trim().split(/[\s　]+/)[0] ?? '')
+  if (surname && surname !== whole) {
+    const same = free.filter((p) => normalizeName(p.name) === surname || normalizeName(p.name).startsWith(surname))
+    if (same.length === 1) return same[0]
+  }
+  return null
+}

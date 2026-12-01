@@ -34,6 +34,7 @@ export default defineConfig({
       ALLOW_DEV_LOGIN: '1',
       SETUP_SECRET: 'e2e-setup',
       CRON_SECRET: 'e2e-cron',
+      PCONNECT_BRIDGE_URL: 'mock',
       NEXT_TELEMETRY_DISABLED: '1',
     },
   },
