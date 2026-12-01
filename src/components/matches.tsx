@@ -64,6 +64,18 @@ export function PlayerLinker({
             </option>
           ))}
         </select>
+        {current != null && (
+          <button
+            type="button"
+            className="btn-ghost btn-sm shrink-0 text-danger"
+            disabled={pending}
+            onClick={() => {
+              if (window.confirm(`${childName}さんと選手のつながりを外しますか？（pconnect.jp の記録は消えません）`)) save(null)
+            }}
+          >
+            外す
+          </button>
+        )}
         {current == null && suggested != null && (
           <button type="button" className="btn-secondary btn-sm shrink-0" disabled={pending} onClick={() => save(suggested)}>
             {options.find((o) => o.id === suggested)?.name}につなぐ

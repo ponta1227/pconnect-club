@@ -793,6 +793,13 @@ test.describe.serial('主要フロー', () => {
     await card.getByRole('button', { name: /田中次郎/ }).click()
     await admin.getByRole('link', { name: /全員/ }).click()
     await expect(admin.locator('li.card').filter({ hasText: '→ 田中次郎' })).toHaveCount(1)
+    // まちがえてつないだときは「外す」で解除できる
+    await admin.locator('li.card').filter({ hasText: '→ 田中次郎' }).getByRole('button', { name: '外す' }).click()
+    await expect(admin.locator('li.card').filter({ hasText: '→ 田中次郎' })).toHaveCount(0)
+    await admin.locator('li.card').filter({ has: admin.getByLabel('山田花子 の選手を名前で探す') }).first().getByLabel('山田花子 の選手を名前で探す').fill('田中')
+    await admin.locator('li.card').filter({ has: admin.getByLabel('山田花子 の選手を名前で探す') }).first().getByRole('button', { name: '探す', exact: true }).click()
+    await admin.getByRole('button', { name: /田中次郎/ }).click()
+    await expect(admin.locator('li.card').filter({ hasText: '→ 田中次郎' })).toHaveCount(1)
     // 子どものランキングにも出る
     await admin.goto('/admin/matches/ranking')
     await expect(admin.locator('tbody')).toContainText('山田花子')
