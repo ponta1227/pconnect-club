@@ -51,10 +51,23 @@ export default async function MatchSessionPage({ params, searchParams }: PagePro
 
         {tab === 'board' ? (
           <>
-            {!locked && <p className="text-sm text-muted">勝った人の名前を押します。まちがえたら、もう一度押すと取り消せます。ラウンドの順番どおりでなくてもかまいません。</p>}
+            {!locked && <p className="text-sm text-muted">台に入ったら「試合開始」で進行中に、終わったら勝った人の名前を押します。まちがえたときは「修正」から直せます。ラウンドの順番どおりでなくてもかまいません。</p>}
+            {!locked && s.games.some((g) => g.status === 'in_progress') && (
+              <section className="card border-ball p-4">
+                <h2 className="mb-2 font-bold">いま進行中の試合</h2>
+                <ol className="space-y-1">
+                  {s.games
+                    .filter((g) => g.status === 'in_progress')
+                    .map((g) => (
+                      <GameCard key={`p${g.id}`} sid={sid} game={g} order={g.match_order + 1} locked={locked} />
+                    ))}
+                </ol>
+              </section>
+            )}
             {rounds.map((r) => {
               const games = s.games.filter((g) => g.round_number === r).sort((a, b) => a.match_order - b.match_order)
               const left = games.filter((g) => g.status !== 'completed').length
+              const playing = games.filter((g) => g.status === 'in_progress').length
               const kind = r % 2 === 1 ? 'ランダム' : 'レーティングの近い人'
               // 進めているラウンドと、その1つ前（押しまちがいを直せるように）を開いておく
               const last = current ?? rounds[rounds.length - 1]
@@ -65,9 +78,9 @@ export default async function MatchSessionPage({ params, searchParams }: PagePro
                     <span className="font-bold">
                       第<span className="num">{r}</span>ラウンド <span className="text-xs font-normal text-muted">{kind}</span>
                     </span>
-                    <span className="num text-sm text-muted">{left === 0 ? '完了' : `のこり${left}試合`}</span>
+                    <span className="num text-sm text-muted">{left === 0 ? '完了' : `${playing ? `進行中${playing}・` : ''}のこり${left}試合`}</span>
                   </summary>
-                  <ol className="mt-3 space-y-2">
+                  <ol className="mt-3 space-y-1">
                     {games.map((g, i) => (
                       <GameCard key={g.id} sid={sid} game={g} order={i + 1} locked={locked} />
                     ))}

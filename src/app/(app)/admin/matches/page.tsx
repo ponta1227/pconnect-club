@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { requireAdmin } from '@/lib/auth'
 import { BridgeError, bridgeConfigured, ratingBridge, type MatchSessionSummary, type RatingPlayer } from '@/lib/rating-bridge'
-import { arrivedToday, guessPlayer } from '@/lib/matches'
+import { arrivedToday, guessPlayer, guestsToday } from '@/lib/matches'
 import { createMatchSession } from '@/app/actions/matches'
 import { fmtDate } from '@/lib/time'
 import { Empty, Notice, Page, PageHeader } from '@/components/ui'
@@ -32,7 +32,10 @@ export default async function MatchesPage({ searchParams }: PageProps<'/admin/ma
   } catch (e) {
     bridgeError = e instanceof BridgeError ? e.message : 'pconnect.jp から読み込めませんでした'
   }
-  const kids = await arrivedToday()
+  const [kids, guests] = await Promise.all([arrivedToday(), guestsToday()])
+  // OB（pconnect.jp の選手として来た人）も今日いる人に入れる
+  const obPlayers = guests.filter((g) => g.rating_player_id != null)
+  const trials = guests.filter((g) => g.rating_player_id == null)
   const byId = new Map(players.map((p) => [p.id, p]))
   const taken = new Set(kids.map((k) => k.rating_player_id).filter((x): x is number => x != null))
   const linked = kids
@@ -40,7 +43,13 @@ export default async function MatchesPage({ searchParams }: PageProps<'/admin/ma
     .map((k) => ({ kid: k, player: byId.get(k.rating_player_id!)! }))
     .sort((a, b) => b.player.rating - a.player.rating)
   const unlinked = kids.filter((k) => k.rating_player_id == null || !byId.has(k.rating_player_id))
-  const others = players.filter((p) => !linked.some((l) => l.player.id === p.id))
+  const todayList = [
+    ...linked.map(({ kid, player }) => ({ key: kid.id, name: kid.full_name, player, tag: '' })),
+    ...obPlayers
+      .filter((g) => !linked.some((l) => l.player.id === g.rating_player_id))
+      .map((g) => ({ key: g.id, name: g.name, player: byId.get(g.rating_player_id!) ?? { id: g.rating_player_id!, name: g.name, rating: 0, affiliation: null, label: 'OB', annual_registered: 0 }, tag: 'OB' })),
+  ].sort((a, b) => b.player.rating - a.player.rating)
+  const others = players.filter((p) => !todayList.some((l) => l.player.id === p.id))
   const options = players.map((p) => ({ id: p.id, name: p.name, rating: p.rating }))
   const running = sessions.filter((s) => s.status !== 'completed').slice(0, 5)
   const recent = sessions.filter((s) => s.status === 'completed').slice(0, 10)
@@ -94,24 +103,28 @@ export default async function MatchesPage({ searchParams }: PageProps<'/admin/ma
           </label>
           <fieldset className="space-y-1">
             <legend className="label">
-              今日いる人 <span className="num">{linked.length}</span>人
+              今日いる人 <span className="num">{todayList.length}</span>人
             </legend>
-            {linked.length === 0 ? (
+            {todayList.length === 0 ? (
               <p className="text-sm text-muted">{unlinked.length > 0 ? '上で pconnect.jp の選手とつなぐと、ここに入ります。' : 'まだ到着が記録されていません。'}</p>
             ) : (
               <ol className="divide-y divide-line rounded-xl border border-line">
-                {linked.map(({ kid, player }, i) => (
-                  <li key={kid.id}>
+                {todayList.map(({ key, name, player, tag }, i) => (
+                  <li key={key}>
                     <label className="flex min-h-11 items-center gap-3 px-3">
                       <input type="checkbox" name="player_ids" value={player.id} defaultChecked className="h-5 w-5" />
                       <span className="num w-5 text-xs text-muted">{i + 1}</span>
-                      <span className="flex-1">{kid.full_name}</span>
-                      <span className="num text-sm text-muted">{Math.round(player.rating)}</span>
+                      <span className="flex-1">
+                        {name}
+                        {tag && <span className="ml-1 text-xs text-muted">{tag}</span>}
+                      </span>
+                      <span className="num text-sm text-muted">{player.rating ? Math.round(player.rating) : ''}</span>
                     </label>
                   </li>
                 ))}
               </ol>
             )}
+            {trials.length > 0 && <p className="pt-1 text-xs text-muted">体験参加（レーティングなし）：{trials.map((t) => t.name).join('、')}</p>}
           </fieldset>
           {others.length > 0 && (
             <details className="rounded-xl border border-line">

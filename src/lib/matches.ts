@@ -15,6 +15,21 @@ export async function arrivedToday(now = new Date()) {
     order by c.kana, c.full_name`
 }
 
+/** 今日（日本時間）の練習に来た、名簿にいない人（体験参加・OB） */
+export async function guestsToday(now = new Date()) {
+  const start = startOfJstDay(now)
+  const end = addDays(start, 1)
+  try {
+    return await sql<{ id: string; kind: 'trial' | 'ob'; name: string; rating_player_id: number | null }[]>`
+      select g.id, g.kind, g.name, g.rating_player_id from guest_arrivals g join events e on e.id = g.event_id
+      where g.cancelled_at is null and e.starts_at >= ${start} and e.starts_at < ${end}
+      order by g.arrived_at`
+  } catch (e) {
+    if ((e as { code?: string }).code === '42P01') return []
+    throw e
+  }
+}
+
 /** 名前から pconnect.jp の選手を探す（フルネームが同じ1人、なければ苗字が同じで1人だけの人） */
 export function guessPlayer(fullName: string, players: RatingPlayer[], taken: Set<number>) {
   const free = players.filter((p) => !taken.has(p.id))

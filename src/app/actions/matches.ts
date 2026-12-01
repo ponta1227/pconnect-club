@@ -46,6 +46,19 @@ export async function setMatchWinner(sid: number, gameId: number, winnerId: numb
   return {}
 }
 
+/** 試合を「進行中」にする／進行中を取り消す */
+export async function setGameInProgress(sid: number, gameId: number, on: boolean): Promise<{ error?: string }> {
+  await admin()
+  try {
+    if (on) await ratingBridge.start(sid, gameId)
+    else await ratingBridge.cancel(sid, gameId)
+  } catch (e) {
+    return { error: msg(e) }
+  }
+  refresh()
+  return {}
+}
+
 /** 終わりにしてレーティングに反映する（pconnect.jp の「途中終了・確定」） */
 export async function finalizeMatchSession(sid: number): Promise<{ error?: string }> {
   await admin()

@@ -13,6 +13,7 @@ function store() {
       { id: 3, name: '山田花子', rating: 1420, affiliation: 'P-CONNECT', label: '', annual_registered: 1 },
       { id: 4, name: '鈴木一郎', rating: 1580, affiliation: 'P-CONNECT', label: '', annual_registered: 1 },
       { id: 5, name: '佐藤', rating: 1200, affiliation: 'P-CONNECT', label: '', annual_registered: 0 },
+      { id: 6, name: '高橋OB', rating: 1900, affiliation: '個人', label: 'OB', annual_registered: 0 },
     ],
     sessions: [],
     seq: 100,
@@ -33,6 +34,10 @@ export function mockBridge(path: string, method: string, body: unknown): unknown
     games: s.games.map((x) => ({ ...x, player1_name: name(x.player1_id).name, player2_name: name(x.player2_id).name, player1_rating: name(x.player1_id).rating, player2_rating: name(x.player2_id).rating })),
   })
   let m: RegExpMatchArray | null
+  if (path.startsWith('/players?label=')) {
+    const label = decodeURIComponent(path.split('label=')[1])
+    return st.players.filter((p) => p.label.split(/[,、，]/).map((x) => x.trim()).includes(label))
+  }
   if (path.startsWith('/players')) {
     const q = decodeURIComponent(path.split('q=')[1] ?? '')
     return st.players.filter((p) => (q ? p.name.includes(q) : p.affiliation === 'P-CONNECT')).sort((a, z) => z.rating - a.rating)
@@ -67,10 +72,12 @@ export function mockBridge(path: string, method: string, body: unknown): unknown
     if (!s) throw new Error('部内戦が見つかりません')
     return view(s)
   }
-  if ((m = path.match(/^\/internal\/(\d+)\/games\/(\d+)\/(submit|reset)$/))) {
+  if ((m = path.match(/^\/internal\/(\d+)\/games\/(\d+)\/(submit|reset|start|cancel)$/))) {
     const s = st.sessions.find((x) => x.id === Number(m![1]))!
     const game = s.games.find((x) => x.id === Number(m![2]))!
     if (m[3] === 'submit') Object.assign(game, { winner_id: b.winner_id ?? null, status: 'completed' })
+    else if (m[3] === 'start') game.status = game.status === 'pending' ? 'in_progress' : game.status
+    else if (m[3] === 'cancel') game.status = game.status === 'in_progress' ? 'pending' : game.status
     else Object.assign(game, { winner_id: null, status: 'pending' })
     return { message: 'ok' }
   }

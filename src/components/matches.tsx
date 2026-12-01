@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { finalizeMatchSession, linkRatingPlayer, setMatchWinner } from '@/app/actions/matches'
+import { finalizeMatchSession, linkRatingPlayer, setGameInProgress, setMatchWinner } from '@/app/actions/matches'
 
 type Opt = { id: number; name: string; rating: number }
 
@@ -48,31 +48,37 @@ export function PlayerLinker({ childId, childName, current, options, suggested }
 
 type Game = { id: number; player1_id: number; player2_id: number; player1_name: string; player2_name: string; player1_rating: number; player2_rating: number; winner_id: number | null; status: string }
 
-/** 1試合。勝った人の名前を押す。もう一度押すと取り消し */
+/** 1試合。「試合開始」で進行中に。勝った人の名前を押すと完了。完了した試合は「修正」で直せる */
 export function GameCard({ sid, game, order, locked }: { sid: number; game: Game; order: number; locked: boolean }) {
   const router = useRouter()
   const [pending, start] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
   const done = game.status === 'completed' && game.winner_id != null
-  const press = (pid: number) =>
+  const playing = game.status === 'in_progress'
+  const run = (fn: () => Promise<{ error?: string }>) =>
     start(async () => {
       setError(null)
-      const r = await setMatchWinner(sid, game.id, done && game.winner_id === pid ? null : pid)
+      const r = await fn()
       if (r.error) setError(r.error)
-      else router.refresh()
+      else {
+        setEditing(false)
+        router.refresh()
+      }
     })
+  const canPick = !locked && (!done || editing)
   const side = (pid: number, name: string, rating: number) => {
     const won = done && game.winner_id === pid
     const lost = done && game.winner_id !== pid
     return (
       <button
         type="button"
-        disabled={pending || locked}
-        onClick={() => press(pid)}
+        disabled={pending || !canPick || (editing && won)}
+        onClick={() => run(() => setMatchWinner(sid, game.id, pid))}
         aria-pressed={won}
-        aria-label={won ? `${name}の勝ちを取り消す` : `${name}の勝ち`}
+        aria-label={`${name}の勝ち`}
         className={`flex min-h-14 flex-1 flex-col items-center justify-center rounded-xl border-2 px-2 py-1 text-center transition ${
-          won ? 'border-brand bg-brand text-white' : lost ? 'border-line bg-bg text-muted' : 'border-line bg-white'
+          won ? 'border-brand bg-brand text-white' : lost && !editing ? 'border-line bg-bg text-muted' : canPick ? 'border-line bg-white active:scale-[0.98]' : 'border-line bg-white'
         }`}
       >
         <span className="font-bold leading-tight">
@@ -84,14 +90,53 @@ export function GameCard({ sid, game, order, locked }: { sid: number; game: Game
     )
   }
   return (
-    <li className="space-y-1">
+    <li className={`space-y-2 rounded-xl p-2 ${playing ? 'bg-ball-soft' : editing ? 'bg-brand-soft' : ''}`}>
+      <div className="flex items-center gap-2 text-xs">
+        <span className="num font-semibold text-muted">第{order}試合</span>
+        {playing && <span className="rounded-full bg-ball px-2 py-0.5 font-bold text-white">進行中</span>}
+        {done && !editing && <span className="font-semibold text-ok">✓ 完了</span>}
+        {editing && <span className="font-bold text-brand">修正中</span>}
+        <span className="flex-1" />
+        {!locked && !done && !playing && (
+          <button type="button" className="btn-secondary btn-sm" disabled={pending} onClick={() => run(() => setGameInProgress(sid, game.id, true))}>
+            試合開始
+          </button>
+        )}
+        {!locked && playing && (
+          <button type="button" className="btn-ghost btn-sm" disabled={pending} onClick={() => run(() => setGameInProgress(sid, game.id, false))}>
+            開始を取り消す
+          </button>
+        )}
+        {!locked && done && !editing && (
+          <button type="button" className="btn-secondary btn-sm" disabled={pending} onClick={() => setEditing(true)}>
+            修正
+          </button>
+        )}
+        {editing && (
+          <>
+            <button
+              type="button"
+              className="btn-ghost btn-sm whitespace-nowrap text-danger"
+              disabled={pending}
+              onClick={() => {
+                if (window.confirm('この試合の結果を消して、まだの状態に戻しますか？')) run(() => setMatchWinner(sid, game.id, null))
+              }}
+            >
+              結果を消す
+            </button>
+            <button type="button" className="btn-ghost btn-sm whitespace-nowrap" disabled={pending} onClick={() => setEditing(false)}>
+              やめる
+            </button>
+          </>
+        )}
+      </div>
+      {editing && <p className="text-xs font-semibold text-brand">勝った人を押し直してください</p>}
       <div className="flex items-center gap-2">
-        <span className="num w-6 shrink-0 text-center text-xs text-muted">{order}</span>
         {side(game.player1_id, game.player1_name, game.player1_rating)}
         <span className="text-xs text-muted">vs</span>
         {side(game.player2_id, game.player2_name, game.player2_rating)}
       </div>
-      {error && <p className="pl-8 text-xs text-danger">{error}</p>}
+      {error && <p className="text-xs text-danger">{error}</p>}
     </li>
   )
 }

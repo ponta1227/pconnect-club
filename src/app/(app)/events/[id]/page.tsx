@@ -13,6 +13,7 @@ import { AttachmentList } from '@/components/uploader'
 import { IconMap } from '@/components/icons'
 import { RsvpRows } from '@/components/rsvp'
 import { AbsenceRows } from '@/components/absence'
+import { guestArrivals } from '@/lib/guests'
 import { AdminChildPicker, CancelArrivalButton, EventAdminActions, PaymentCell, UnansweredList } from '@/components/event-panels'
 
 export const metadata = { title: '予定' }
@@ -90,6 +91,7 @@ export default async function EventPage({ params }: PageProps<'/events/[id]'>) {
         order by c.kana`
     : []
   const arrivedIds = new Set(arrivals.map((a) => a.child_id))
+  const guests = e.uses_arrival && user.isAdmin ? await guestArrivals([id]) : []
   const absenceKids = e.uses_arrival ? await practiceKidsFor(e, mine, fmtTime) : []
   const expected = e.uses_arrival && user.isAdmin && !cancelled ? await expectedAttendees(id) : []
   const ended = practiceEnded(e)
@@ -294,7 +296,7 @@ export default async function EventPage({ params }: PageProps<'/events/[id]'>) {
         {/* ---------------- 到着 */}
         {e.uses_arrival && canSeeOthers && (
           <section className="card p-4">
-            <h3 className="mb-2 text-lg font-bold">到着済み {othersArrivals.length}人</h3>
+            <h3 className="mb-2 text-lg font-bold">到着済み {othersArrivals.length + guests.length}人</h3>
             {othersArrivals.length === 0 ? (
               <p className="text-sm text-muted">まだ到着した人はいません。会場のタブレットで登録されます。</p>
             ) : (
@@ -304,6 +306,17 @@ export default async function EventPage({ params }: PageProps<'/events/[id]'>) {
                     <span className="flex-1 truncate">{a.full_name}</span>
                     <span className="num text-muted">{fmtTime(a.arrived_at)}</span>
                     {user.isAdmin && <CancelArrivalButton arrivalId={a.id} name={a.full_name} />}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {guests.length > 0 && (
+              <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-line pt-2 text-sm">
+                {guests.map((g) => (
+                  <li key={g.id} className="flex items-center gap-1.5">
+                    <span className="shrink-0 rounded bg-bg px-1 text-xs text-muted">{g.kind === 'trial' ? '体験' : 'OB'}</span>
+                    <span className="flex-1 truncate">{g.name}</span>
+                    <span className="num text-muted">{fmtTime(g.arrived_at)}</span>
                   </li>
                 ))}
               </ul>

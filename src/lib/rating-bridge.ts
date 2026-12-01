@@ -65,6 +65,8 @@ const id = (n: number) => {
 export const ratingBridge = {
   /** P-CONNECT 所属の選手（レーティングの高い順）。q を渡すと全選手から名前で探す */
   players: (q = '') => call<RatingPlayer[]>(`/players${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  /** ラベル（OB・コーチなど）が付いている選手（名前順） */
+  playersWithLabel: (label: string) => call<RatingPlayer[]>(`/players?label=${encodeURIComponent(label)}`),
   records: () => call<MatchRecord[]>('/records'),
   sessions: () => call<MatchSessionSummary[]>('/internal'),
   session: (sid: number) => call<MatchSession>(`/internal/${id(sid)}`),
@@ -72,6 +74,8 @@ export const ratingBridge = {
     call<{ id: number }>('/internal', { method: 'POST', body: { name, match_type: matchType, player_ids: playerIds.map(id) } }),
   submit: (sid: number, gameId: number, winnerId: number) =>
     call<{ message: string }>(`/internal/${id(sid)}/games/${id(gameId)}/submit`, { method: 'POST', body: { games: [], winner_id: id(winnerId) } }),
+  start: (sid: number, gameId: number) => call<{ message: string }>(`/internal/${id(sid)}/games/${id(gameId)}/start`, { method: 'POST' }),
+  cancel: (sid: number, gameId: number) => call<{ message: string }>(`/internal/${id(sid)}/games/${id(gameId)}/cancel`, { method: 'POST' }),
   reset: (sid: number, gameId: number) => call<{ message: string }>(`/internal/${id(sid)}/games/${id(gameId)}/reset`, { method: 'POST' }),
   nextRound: (sid: number) => call<{ round: number }>(`/internal/${id(sid)}/next-round`, { method: 'POST' }),
   finalize: (sid: number) => call<{ message: string }>(`/internal/${id(sid)}/finalize`, { method: 'POST' }),

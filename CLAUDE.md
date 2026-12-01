@@ -82,6 +82,12 @@
 - 参加者は今日到着を記録した子（`src/lib/matches.ts` の `arrivedToday`）。子と pconnect.jp の選手は `children.rating_player_id` でつなぐ（1選手1人、`linkRatingPlayer`）。名前からの推測は `guessPlayer`。
 - 組み方（奇数ラウンド＝ランダム、偶数＝レーティングの近い人）とレーティング計算は pconnect.jp 側のまま。勝者を押す＝submit、もう一度押す＝reset、「終わりにして反映」＝finalize（このときレーティングが動く）。
 
+- 試合は「試合開始」で進行中（bridge の start、取り消しは cancel）。完了した試合は「修正」で勝者を押し直す（submit をもう一度）か「結果を消す」（reset）。進行中の試合は対戦ボードの上にまとめて出す。pconnect.jp 側の start は `routes/club-bridge.js` に足してある。
+
+## 会場のタブレット（到着登録）
+- 最初に並ぶのは「今日の予定」の子（`expectedAttendees`：参加曜日の子＋参加を押した子−欠席連絡の子）と到着済みの子。それ以外は「予定にない子」タブから選べる（到着は全員受け付ける）。
+- 「体験参加」（名前を入力）と「OB」（pconnect.jp で OB のラベルの人＝bridge の `/players?label=OB` から選ぶ。読めないときは名前入力）は `guest_arrivals` に入れる（`kioskGuestArrive`）。管理者の予定画面の到着済みに「体験／OB」として出る。OB はランダムマッチの「今日いる人」にも入る。
+
 ## 通知
 `src/lib/notify.ts` の `notifyLater(受信者, 種類, {title, body, url}, opts)` を使う。
 - 種類は `src/lib/notify-kinds.ts`。子どもアカウントには `childOk: true` のときだけ届く（予定の変更・中止のみ）。

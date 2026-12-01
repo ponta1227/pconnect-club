@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
-import { autoLockKiosk, kioskArrive, lockKiosk, unlockKiosk } from '@/app/actions/kiosk'
+import { autoLockKiosk, kioskArrive, kioskGuestArrive, lockKiosk, unlockKiosk } from '@/app/actions/kiosk'
 
 const IDLE_MS = 60 * 60 * 1000
 const KANA_ROWS = ['あ', 'か', 'さ', 'た', 'な', 'は', 'ま', 'や', 'ら', 'わ']
@@ -71,9 +71,27 @@ export function KioskUnlock() {
   )
 }
 
-type Kid = { id: string; full_name: string; kana: string; class_ids: string[]; arrived: string | null }
+type Kid = { id: string; full_name: string; kana: string; class_ids: string[]; arrived: string | null; expected: boolean }
+type Guest = { id: string; kind: 'trial' | 'ob'; name: string; arrived: string }
 
-export function KioskBoard({ title, sub, kids, classes }: { title: string; sub: string; kids: Kid[]; classes: { id: string; name: string }[] }) {
+export function KioskBoard({
+  title,
+  sub,
+  kids,
+  classes,
+  guests,
+  obs,
+}: {
+  title: string
+  sub: string
+  kids: Kid[]
+  classes: { id: string; name: string }[]
+  guests: Guest[]
+  obs: { id: number; name: string }[]
+}) {
+  const [others, setOthers] = useState(false)
+  const [guestForm, setGuestForm] = useState<'trial' | 'ob' | null>(null)
+  const [guestName, setGuestName] = useState('')
   const router = useRouter()
   const [classId, setClassId] = useState<string | null>(null)
   const [row, setRow] = useState<number | null>(null)
@@ -107,10 +125,28 @@ export function KioskBoard({ title, sub, kids, classes }: { title: string; sub: 
   }, [done])
 
   const list = useMemo(
-    () => kids.filter((k) => (!classId || k.class_ids.includes(classId)) && (row == null || kanaRow(k.kana) === row)),
-    [kids, classId, row],
+    () =>
+      kids.filter(
+        (k) => (others ? !k.expected && !k.arrived : k.expected || !!k.arrived) && (!classId || k.class_ids.includes(classId)) && (row == null || kanaRow(k.kana) === row),
+      ),
+    [kids, classId, row, others],
   )
-  const arrivedCount = kids.filter((k) => k.arrived).length
+  const arrivedCount = kids.filter((k) => k.arrived).length + guests.length
+  const expectedCount = kids.filter((k) => k.expected || k.arrived).length
+  const otherCount = kids.filter((k) => !k.expected && !k.arrived).length
+  const arriveGuest = (kind: 'trial' | 'ob', input: { name?: string; playerId?: number }) =>
+    start(async () => {
+      setError(null)
+      const r = await kioskGuestArrive(kind, input)
+      if ('error' in r && r.error) {
+        setError(r.error)
+        return
+      }
+      setDone({ name: r.name ?? '', already: !!r.already })
+      setGuestForm(null)
+      setGuestName('')
+      router.refresh()
+    })
 
   if (locking) {
     return (
@@ -136,7 +172,9 @@ export function KioskBoard({ title, sub, kids, classes }: { title: string; sub: 
           <p className="text-xl font-bold">{title}</p>
           <p className="text-sm opacity-90">{sub}</p>
         </div>
-        <p className="text-lg font-bold">到着 {arrivedCount} / {kids.length}</p>
+        <p className="text-lg font-bold">
+          到着 {arrivedCount} / {expectedCount}
+        </p>
         {/* 右上を長押しで終了 */}
         <button
           type="button"
@@ -153,6 +191,14 @@ export function KioskBoard({ title, sub, kids, classes }: { title: string; sub: 
 
       {kids.length > 0 && (
         <div className="space-y-2 px-4 pt-3">
+          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-white p-1 sm:max-w-md">
+            <button type="button" onClick={() => setOthers(false)} className={`h-12 rounded-xl text-lg font-bold ${!others ? 'bg-brand text-white' : ''}`}>
+              今日の予定（{expectedCount}）
+            </button>
+            <button type="button" onClick={() => setOthers(true)} className={`h-12 rounded-xl text-lg font-bold ${others ? 'bg-brand text-white' : ''}`}>
+              予定にない子（{otherCount}）
+            </button>
+          </div>
           {classes.length > 0 && (
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => setClassId(null)} className={`h-11 rounded-full px-4 font-bold ${!classId ? 'bg-brand text-white' : 'bg-white'}`}>全員</button>
@@ -192,6 +238,97 @@ export function KioskBoard({ title, sub, kids, classes }: { title: string; sub: 
         ))}
       </ul>
       {kids.length === 0 && <p className="p-10 text-center text-lg text-muted">{sub}</p>}
+      {kids.length > 0 && list.length === 0 && (
+        <p className="px-6 pb-4 text-center text-muted">{others ? '予定にない子はいません' : 'この中にいない場合は「予定にない子」を見てください'}</p>
+      )}
+
+      {kids.length > 0 && (
+        <section className="space-y-3 px-4 pb-8">
+          <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+            <button
+              type="button"
+              onClick={() => {
+                setError(null)
+                setGuestName('')
+                setGuestForm('trial')
+              }}
+              className="h-16 rounded-2xl bg-white text-lg font-bold shadow-sm active:scale-[0.98]"
+            >
+              体験参加
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setError(null)
+                setGuestName('')
+                setGuestForm('ob')
+              }}
+              className="h-16 rounded-2xl bg-white text-lg font-bold shadow-sm active:scale-[0.98]"
+            >
+              OB
+            </button>
+          </div>
+          {guests.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {guests.map((g) => (
+                <li key={g.id} className="rounded-full bg-ok-soft px-3 py-1.5 text-sm">
+                  <span className="mr-1 text-xs text-muted">{g.kind === 'trial' ? '体験' : 'OB'}</span>
+                  <b>{g.name}</b> <span className="text-ok">✓ {g.arrived}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {guestForm && (
+        <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/50 p-6">
+          <div className="flex max-h-[90dvh] w-full max-w-md flex-col gap-4 rounded-3xl bg-white p-6">
+            <p className="text-center text-2xl font-bold">{guestForm === 'trial' ? '体験参加の方' : 'OBの方'}</p>
+            {guestForm === 'ob' && obs.length > 0 && (
+              <>
+                <p className="text-center">自分の名前を押してください</p>
+                <ul className="grid min-h-0 grid-cols-2 gap-2 overflow-y-auto">
+                  {obs.map((o) => (
+                    <li key={o.id}>
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => arriveGuest('ob', { playerId: o.id })}
+                        className="min-h-14 w-full rounded-2xl border-2 border-line px-2 text-lg font-bold active:scale-[0.98]"
+                      >
+                        {o.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-center text-sm text-muted">見つからないときは、下に名前を入れてください</p>
+              </>
+            )}
+            <label className="block">
+              <span className="mb-1 block font-bold">{guestForm === 'trial' ? 'お名前' : 'お名前（一覧にないとき）'}</span>
+              <input
+                className="input h-14 text-lg"
+                value={guestName}
+                onChange={(e) => setGuestName(e.target.value)}
+                placeholder="例：山田 太郎"
+                maxLength={40}
+                autoComplete="off"
+                aria-label={guestForm === 'trial' ? '体験参加の方のお名前' : 'OBの方のお名前'}
+              />
+            </label>
+            {error && <p className="text-sm text-danger">{error}</p>}
+            <div className="flex gap-3">
+              <button type="button" className="btn-secondary h-16 flex-1 text-lg" onClick={() => setGuestForm(null)}>
+                もどる
+              </button>
+              <button type="button" disabled={pending || !guestName.trim()} className="btn-primary h-16 flex-1 text-lg" onClick={() => arriveGuest(guestForm, { name: guestName })}>
+                到着！
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {confirming && (
         <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/50 p-6">

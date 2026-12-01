@@ -5,6 +5,9 @@ import { todaysPractice } from '@/lib/events'
 import { eventTargetChildIds } from '@/lib/access'
 import { addDays, fmtDateFull, fmtTime, startOfJstDay } from '@/lib/time'
 import { KioskBoard, KioskUnlock } from '@/components/kiosk'
+import { expectedAttendees } from '@/lib/makeup'
+import { guestArrivals } from '@/lib/guests'
+import { bridgeConfigured, ratingBridge } from '@/lib/rating-bridge'
 
 export const metadata: Metadata = { title: '到着登録', manifest: undefined }
 
@@ -23,6 +26,8 @@ export default async function KioskPage() {
         sub="今日の練習はありません"
         kids={[]}
         classes={[]}
+        guests={[]}
+        obs={[]}
       />
     )
   }
@@ -35,6 +40,11 @@ export default async function KioskPage() {
         from children c where c.id = any(${targets}::uuid[])
         order by c.kana, c.full_name`
     : []
+  // 今日来る予定の子（参加曜日の子＋参加を押した子−欠席連絡のあった子）。それ以外の子は「予定にない子」から選べる
+  const expected = new Set((await expectedAttendees(practice.id)).map((k) => k.id))
+  const guests = await guestArrivals([practice.id])
+  // OB は pconnect.jp で「OB」のラベルが付いている人。読めないときは空（名前の手入力で受け付ける）
+  const obs = bridgeConfigured() ? await ratingBridge.playersWithLabel('OB').catch(() => []) : []
   const classes = await sql<{ id: string; name: string }[]>`
     select distinct cl.id, cl.name, cl.sort from classes cl join child_classes cc on cc.class_id = cl.id
     where cc.child_id = any(${targets}::uuid[]) order by cl.sort, cl.name`
@@ -43,8 +53,10 @@ export default async function KioskPage() {
     <KioskBoard
       title={`${fmtDateFull(now)} ${fmtTime(practice.starts_at)}〜`}
       sub={practice.venue_name ?? practice.venue_text ?? ''}
-      kids={kids.map((k) => ({ id: k.id, full_name: k.full_name, kana: k.kana, class_ids: k.class_ids, arrived: k.arrived_at ? fmtTime(k.arrived_at) : null }))}
+      kids={kids.map((k) => ({ id: k.id, full_name: k.full_name, kana: k.kana, class_ids: k.class_ids, arrived: k.arrived_at ? fmtTime(k.arrived_at) : null, expected: expected.has(k.id) }))}
       classes={classes.map((c) => ({ id: c.id, name: c.name }))}
+      guests={guests.map((g) => ({ id: g.id, kind: g.kind, name: g.name, arrived: fmtTime(g.arrived_at) }))}
+      obs={obs.map((o) => ({ id: o.id, name: o.name }))}
     />
   )
 }
