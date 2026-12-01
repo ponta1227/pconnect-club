@@ -783,4 +783,18 @@ test.describe.serial('主要フロー', () => {
     await row.getByRole('button', { name: '取消' }).click()
     await expect(admin.locator('li').filter({ hasText: '電話で連絡あり' })).toHaveCount(0)
   })
+
+  test('pconnect.jp の選手：P-CONNECT 以外の所属の選手も名前で探してつなげる', async () => {
+    await admin.goto('/admin/matches/links')
+    const card = admin.locator('li.card').filter({ has: admin.getByLabel('山田花子 の選手を名前で探す') }).first()
+    await card.getByLabel('山田花子 の選手を名前で探す').fill('田中')
+    await card.getByRole('button', { name: '探す', exact: true }).click()
+    await expect(card.getByText('朝霞西小')).toBeVisible()
+    await card.getByRole('button', { name: /田中次郎/ }).click()
+    await admin.getByRole('link', { name: /全員/ }).click()
+    await expect(admin.locator('li.card').filter({ hasText: '→ 田中次郎' })).toHaveCount(1)
+    // 子どものランキングにも出る
+    await admin.goto('/admin/matches/ranking')
+    await expect(admin.locator('tbody')).toContainText('山田花子')
+  })
 })

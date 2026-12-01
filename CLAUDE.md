@@ -79,7 +79,7 @@
 ## ランダムマッチ・ランキング（pconnect.jp と連携）
 - 記録とレーティングは pconnect.jp（レーティング管理システム、木村さんのMacの Desktop/app/rating-app、VPSで動く）の「部内戦」にある。クラブのアプリは管理者画面（`/admin/matches`・`/admin/matches/[id]`・`/admin/matches/ranking`）から操作と表示だけをする。**管理者だけ**（保護者・子どもには見せない）。
 - 窓口は `src/lib/rating-bridge.ts`（`PCONNECT_BRIDGE_URL` 既定 https://pconnect.jp/api/club-bridge、合言葉 `PCONNECT_BRIDGE_KEY` をヘッダー x-club-key で送る）。pconnect.jp 側は `routes/club-bridge.js`（合言葉の SHA-256 を `config/club-bridge.json` に置く）。`PCONNECT_BRIDGE_URL=mock` でメモリ上の偽物（`rating-bridge-mock.ts`、E2E とテストで使用）。
-- 参加者は今日到着を記録した子（`src/lib/matches.ts` の `arrivedToday`）。子と pconnect.jp の選手は `children.rating_player_id` でつなぐ（1選手1人、`linkRatingPlayer`）。名前からの推測は `guessPlayer`。
+- 参加者は今日到着を記録した子（`src/lib/matches.ts` の `arrivedToday`）。子と pconnect.jp の選手は `children.rating_player_id` でつなぐ（1選手1人、`linkRatingPlayer`）。名前からの推測は `guessPlayer`。一覧（選択肢）は P-CONNECT 所属の選手だけなので、所属がちがう・空の選手は「名前で探す」（`searchRatingPlayers` → bridge の `/players?q=`、空白を無視）でつなぐ。別所属でつないだ選手は bridge の `/players?ids=` で取り出す（`withLinkedPlayers`）。全員分の確認は `/admin/matches/links`。
 - 組み方（奇数ラウンド＝ランダム、偶数＝レーティングの近い人）とレーティング計算は pconnect.jp 側のまま。勝者を押す＝submit、もう一度押す＝reset、「終わりにして反映」＝finalize（このときレーティングが動く）。
 
 - 試合は「試合開始」で進行中（bridge の start、取り消しは cancel）。完了した試合は「修正」で勝者を押し直す（submit をもう一度）か「結果を消す」（reset）。進行中の試合は対戦ボードの上にまとめて出す。pconnect.jp 側の start は `routes/club-bridge.js` に足してある。

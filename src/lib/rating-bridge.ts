@@ -65,6 +65,8 @@ const id = (n: number) => {
 export const ratingBridge = {
   /** P-CONNECT 所属の選手（レーティングの高い順）。q を渡すと全選手から名前で探す */
   players: (q = '') => call<RatingPlayer[]>(`/players${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  /** 番号で選手を取り出す（P-CONNECT 以外の所属でつないだ子のため） */
+  playersByIds: (ids: number[]) => (ids.length ? call<RatingPlayer[]>(`/players?ids=${ids.map(id).join(',')}`) : Promise.resolve([] as RatingPlayer[])),
   /** ラベル（OB・コーチなど）が付いている選手（名前順） */
   playersWithLabel: (label: string) => call<RatingPlayer[]>(`/players?label=${encodeURIComponent(label)}`),
   records: () => call<MatchRecord[]>('/records'),

@@ -83,3 +83,16 @@ export async function linkRatingPlayer(childId: string, playerId: number | null)
   refresh()
   return {}
 }
+
+/** pconnect.jp の全選手から名前で探す（P-CONNECT 以外の所属の選手もつなげるように） */
+export async function searchRatingPlayers(q: string): Promise<{ players: { id: number; name: string; rating: number; affiliation: string | null }[]; error?: string }> {
+  await admin()
+  const query = q.normalize('NFKC').replace(/\s+/g, '').trim().slice(0, 20)
+  if (!query) return { players: [] }
+  try {
+    const found = await ratingBridge.players(query)
+    return { players: found.map((p) => ({ id: p.id, name: p.name, rating: p.rating, affiliation: p.affiliation })) }
+  } catch (e) {
+    return { players: [], error: msg(e) }
+  }
+}

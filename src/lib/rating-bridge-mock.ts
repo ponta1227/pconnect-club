@@ -13,6 +13,7 @@ function store() {
       { id: 3, name: '山田花子', rating: 1420, affiliation: 'P-CONNECT', label: '', annual_registered: 1 },
       { id: 4, name: '鈴木一郎', rating: 1580, affiliation: 'P-CONNECT', label: '', annual_registered: 1 },
       { id: 5, name: '佐藤', rating: 1200, affiliation: 'P-CONNECT', label: '', annual_registered: 0 },
+      { id: 7, name: '田中次郎', rating: 1300, affiliation: '朝霞西小', label: '', annual_registered: 0 },
       { id: 6, name: '高橋OB', rating: 1900, affiliation: '個人', label: 'OB', annual_registered: 0 },
     ],
     sessions: [],
@@ -34,13 +35,17 @@ export function mockBridge(path: string, method: string, body: unknown): unknown
     games: s.games.map((x) => ({ ...x, player1_name: name(x.player1_id).name, player2_name: name(x.player2_id).name, player1_rating: name(x.player1_id).rating, player2_rating: name(x.player2_id).rating })),
   })
   let m: RegExpMatchArray | null
+  if (path.startsWith('/players?ids=')) {
+    const ids = path.split('ids=')[1].split(',').map(Number)
+    return st.players.filter((p) => ids.includes(p.id))
+  }
   if (path.startsWith('/players?label=')) {
     const label = decodeURIComponent(path.split('label=')[1])
     return st.players.filter((p) => p.label.split(/[,、，]/).map((x) => x.trim()).includes(label))
   }
   if (path.startsWith('/players')) {
     const q = decodeURIComponent(path.split('q=')[1] ?? '')
-    return st.players.filter((p) => (q ? p.name.includes(q) : p.affiliation === 'P-CONNECT')).sort((a, z) => z.rating - a.rating)
+    return st.players.filter((p) => (q ? p.name.replace(/\s/g, '').includes(q) : p.affiliation === 'P-CONNECT')).sort((a, z) => z.rating - a.rating)
   }
   if (path === '/records') return []
   if (path === '/internal' && method === 'GET') return st.sessions.map(view).reverse()

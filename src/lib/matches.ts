@@ -2,7 +2,7 @@ import 'server-only'
 import { sql } from './db'
 import { startOfJstDay, addDays } from './time'
 import { normalizeName } from './migration-roster'
-import type { RatingPlayer } from './rating-bridge'
+import { ratingBridge, type RatingPlayer } from './rating-bridge'
 
 /** 今日（日本時間）到着が記録されている子。pconnect.jp の選手とのつながりも返す */
 export async function arrivedToday(now = new Date()) {
@@ -48,9 +48,17 @@ export function guessPlayer(fullName: string, players: RatingPlayer[], taken: Se
 export async function kidsRanking(players: RatingPlayer[]) {
   const linked = await sql<{ id: string; full_name: string; rating_player_id: number }[]>`
     select id, full_name, rating_player_id from children where status = 'active' and rating_player_id is not null`
-  const byId = new Map(players.map((p) => [p.id, p]))
+  const byId = await withLinkedPlayers(players, linked.map((c) => c.rating_player_id))
   return linked
     .filter((c) => byId.has(c.rating_player_id))
     .map((c) => ({ childId: c.id, name: c.full_name, player: byId.get(c.rating_player_id)! }))
     .sort((a, b) => b.player.rating - a.player.rating)
+}
+
+/** P-CONNECT 所属の選手一覧に、つないである別所属の選手も足す */
+export async function withLinkedPlayers(players: RatingPlayer[], ids: (number | null)[]) {
+  const byId = new Map(players.map((p) => [p.id, p]))
+  const missing = [...new Set(ids.filter((x): x is number => x != null && !byId.has(x)))]
+  if (missing.length) for (const p of await ratingBridge.playersByIds(missing)) byId.set(p.id, p)
+  return byId
 }

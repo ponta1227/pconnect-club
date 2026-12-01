@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { requireAdmin } from '@/lib/auth'
 import { BridgeError, bridgeConfigured, ratingBridge, type MatchSessionSummary, type RatingPlayer } from '@/lib/rating-bridge'
-import { arrivedToday, guessPlayer, guestsToday } from '@/lib/matches'
+import { arrivedToday, guessPlayer, guestsToday, withLinkedPlayers } from '@/lib/matches'
 import { createMatchSession } from '@/app/actions/matches'
 import { fmtDate } from '@/lib/time'
 import { Empty, Notice, Page, PageHeader } from '@/components/ui'
@@ -36,7 +36,7 @@ export default async function MatchesPage({ searchParams }: PageProps<'/admin/ma
   // OB（pconnect.jp の選手として来た人）も今日いる人に入れる
   const obPlayers = guests.filter((g) => g.rating_player_id != null)
   const trials = guests.filter((g) => g.rating_player_id == null)
-  const byId = new Map(players.map((p) => [p.id, p]))
+  const byId = bridgeError ? new Map<number, RatingPlayer>() : await withLinkedPlayers(players, [...kids.map((k) => k.rating_player_id), ...guests.map((g) => g.rating_player_id)])
   const taken = new Set(kids.map((k) => k.rating_player_id).filter((x): x is number => x != null))
   const linked = kids
     .filter((k) => k.rating_player_id != null && byId.has(k.rating_player_id))
@@ -79,6 +79,11 @@ export default async function MatchesPage({ searchParams }: PageProps<'/admin/ma
           </section>
         )}
 
+        <p className="text-right text-sm">
+          <Link href="/admin/matches/links" className="text-brand underline">
+            すべての子の pconnect.jp の選手を確認・つなぐ
+          </Link>
+        </p>
         {unlinked.length > 0 && (
           <section className="card space-y-3 p-4">
             <h2 className="font-bold">pconnect.jp の選手とまだつながっていない子</h2>
