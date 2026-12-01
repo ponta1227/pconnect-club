@@ -25,7 +25,7 @@
 - 大会・イベントの回答は `answerRsvp(eventId, childId, 'going' | 'declined')`。**未回答＝rsvps に行が無い**、見送り＝`status='declined'`（保護者の画面には見送るボタンは無く、管理者の代理入力だけ）。参加人数を数えるときは `declined` を除くこと。回答の部品は `src/components/rsvp.tsx`（ホーム・予定・掲示板で共通）。保護者は「参加する」と「取り消す」だけ。
 - 出ない大会はホームのカードの「非表示」（`hideRsvpTodo` → `rsvp_hidden` テーブル）。やること・締切リマインド・催促から外れ、紐づくお知らせは既読になる。回答は変えないので、予定やお知らせからあとで参加できる。
 - 参加費の徴収は `rsvps.paid` / `payment_note`（管理者のみ）。大会の画面の参加者ごとに「参加費 未徴収／✓ 徴収済み」ボタン（`PaymentCell`）と「徴収済み N / M人」。キャンセル待ちには出さない。
-- 欠席・遅刻・早退は `src/components/absence.tsx`（下から出るシート）。
+- 欠席・遅刻・早退は `src/components/absence.tsx`（下から出るシート）。管理者は練習の予定画面の「欠席・振替を登録（管理者）」（`AdminAttendanceForm`）で、どの子の欠席・遅刻・早退・振替での参加も代わりに登録でき、一覧の「取消」で戻せる（`reportAbsence`・`joinExtra`・`withdrawAbsence`・`leaveExtra` は管理者なら全員分可）。
 - 大会を登録すると掲示板のお知らせ（`posts.event_id`）が自動で作られる。回答するとそのお知らせは既読になる。
 - 練習日程は `/admin/schedule`（`src/app/actions/schedule.ts`、「いつもの練習」は `practice_slots` テーブル）。
 - 色は「卓球台の青（brand）＝骨組み」「ボールのオレンジ（ball）＝対応が必要なところだけ」。時刻・人数などの数字には `.num` クラスを付ける。
@@ -83,6 +83,8 @@
 - 組み方（奇数ラウンド＝ランダム、偶数＝レーティングの近い人）とレーティング計算は pconnect.jp 側のまま。勝者を押す＝submit、もう一度押す＝reset、「終わりにして反映」＝finalize（このときレーティングが動く）。
 
 - 試合は「試合開始」で進行中（bridge の start、取り消しは cancel）。完了した試合は「修正」で勝者を押し直す（submit をもう一度）か「結果を消す」（reset）。進行中の試合は対戦ボードの上にまとめて出す。pconnect.jp 側の start は `routes/club-bridge.js` に足してある。
+
+- ランキング（`/admin/matches/ranking`）は「子ども」（クラブのお子さんとつながっている選手だけ、`kidsRanking`）・「今日いる子」・「全員」（P-CONNECT 所属の全選手）。子どもだけのランキングは会場のタブレット右上の「ランキング」からも見られる。
 
 ## 会場のタブレット（到着登録）
 - 最初に並ぶのは「今日の予定」の子（`expectedAttendees`：参加曜日の子＋参加を押した子−欠席連絡の子）と到着済みの子。それ以外は「予定にない子」タブから選べる（到着は全員受け付ける）。

@@ -714,6 +714,9 @@ test.describe.serial('主要フロー', () => {
     await admin.goto('/admin')
     await admin.getByRole('link', { name: /ランダムマッチ・ランキング/ }).click()
     await expect(admin.getByRole('heading', { name: '今日のランダムマッチを作る' })).toBeVisible()
+    // 今日到着した山田太郎さんを pconnect.jp の選手とつなぐ（名前から候補が出る）
+    await admin.getByRole('button', { name: '山田太郎につなぐ' }).click()
+    await expect(admin.getByRole('button', { name: '山田太郎につなぐ' })).toHaveCount(0)
     await admin.locator('summary').filter({ hasText: 'ほかの選手' }).click()
     for (const n of ['山田太郎', '山田花子', '鈴木一郎']) await admin.locator('label').filter({ hasText: n }).locator('input').check()
     await admin.getByRole('button', { name: '選んだ人でランダムマッチを作る' }).click()
@@ -741,9 +744,43 @@ test.describe.serial('主要フロー', () => {
     await admin.getByRole('button', { name: '終わりにして、レーティングに反映する' }).click()
     await expect(admin.getByText('レーティングに反映済みです。結果は直せません。')).toBeVisible()
     await admin.goto('/admin/matches/ranking')
+    // 子どもだけ（クラブの子とつながっている選手）と全員を切り替えて見られる
+    await expect(admin.locator('tbody tr')).toHaveCount(1)
+    await expect(admin.locator('tbody')).toContainText('山田太郎')
+    await admin.getByRole('link', { name: /全員/ }).click()
     await expect(admin.locator('tbody')).toContainText(winner)
+    await expect(admin.locator('tbody')).toContainText('本田司')
     // 保護者は開けない
     await parent.goto('/admin/matches')
     await expect(parent.getByRole('heading', { name: '今日のランダムマッチを作る' })).toHaveCount(0)
+  })
+
+  test('会場タブレットから、子どもだけのランキングを見られる', async ({ browser }) => {
+    const { page: kiosk } = await newUser(browser)
+    await kiosk.goto('/kiosk')
+    for (const d of ['1', '2', '3', '4']) await kiosk.getByRole('button', { name: d, exact: true }).click()
+    await kiosk.getByRole('button', { name: 'OK' }).click()
+    await kiosk.getByRole('button', { name: 'ランキング' }).click()
+    const dialog = kiosk.getByRole('dialog', { name: 'ランキング' })
+    await expect(dialog).toContainText('山田太郎')
+    await expect(dialog).not.toContainText('本田司')
+    await kiosk.getByRole('button', { name: '到着登録にもどる' }).click()
+    await expect(kiosk.getByRole('button', { name: '体験参加' })).toBeVisible()
+  })
+
+  test('管理者が欠席・遅刻や振替での参加を代わりに登録できる', async () => {
+    await admin.goto(practiceUrl)
+    await admin.getByLabel('欠席・振替を登録する子').selectOption({ label: '山田花子（参加曜日）' }).catch(async () => {
+      await admin.getByLabel('欠席・振替を登録する子').selectOption({ label: '山田花子' })
+    })
+    await admin.getByRole('radio', { name: '遅刻' }).click()
+    await admin.locator('input[type=time]').fill('19:15')
+    await admin.getByPlaceholder('例: 電話で連絡あり').fill('電話で連絡あり')
+    await admin.getByRole('button', { name: '登録する' }).click()
+    await expect(admin.getByText('山田花子さんの遅刻を登録しました')).toBeVisible()
+    const row = admin.locator('li').filter({ hasText: '電話で連絡あり' })
+    await expect(row).toContainText('遅刻 19:15')
+    await row.getByRole('button', { name: '取消' }).click()
+    await expect(admin.locator('li').filter({ hasText: '電話で連絡あり' })).toHaveCount(0)
   })
 })

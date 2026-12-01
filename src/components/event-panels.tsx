@@ -10,7 +10,10 @@ import {
   answerRsvp,
   nudgeUnanswered,
   setPayment,
+  reportAbsence,
+  withdrawAbsence,
 } from '@/app/actions/events'
+import { joinExtra, leaveExtra } from '@/app/actions/attendance'
 
 function useAction() {
   const [pending, start] = useTransition()
@@ -201,5 +204,114 @@ export function EventAdminActions({ eventId, cancelled, series }: { eventId: str
       )}
       {a.error && <p className="text-sm text-danger">{a.error}</p>}
     </div>
+  )
+}
+
+type AttKid = { id: string; full_name: string; regular: boolean; balance: number; plan: 'none' | 'weekly1' | 'weekly2plus' }
+
+/** 管理者: 子どもを選んで、欠席・遅刻・早退の連絡や、振替（参加曜日以外の日）での参加を代わりに登録する */
+export function AdminAttendanceForm({ eventId, kids, selfPractice }: { eventId: string; kids: AttKid[]; selfPractice: boolean }) {
+  const a = useAction()
+  const [id, setId] = useState('')
+  const [kind, setKind] = useState<'absent' | 'late' | 'early' | 'join'>('absent')
+  const [time, setTime] = useState('')
+  const [reason, setReason] = useState('')
+  const kid = kids.find((k) => k.id === id)
+  const canJoin = !!kid && (selfPractice || (!kid.regular && kid.plan !== 'none'))
+  const kinds: [typeof kind, string][] = [
+    ['absent', '欠席'],
+    ['late', '遅刻'],
+    ['early', '早退'],
+    ['join', selfPractice ? '参加' : '振替で参加'],
+  ]
+  const submit = () =>
+    a.run(
+      () => (kind === 'join' ? joinExtra(eventId, id) : reportAbsence({ eventId, childId: id, kind, atTime: kind === 'absent' ? '' : time, reason })),
+      () => {
+        a.setInfo(`${kid?.full_name}さんの${kinds.find((k) => k[0] === kind)?.[1]}を登録しました`)
+        setId('')
+        setTime('')
+        setReason('')
+      },
+    )
+  return (
+    <div className="space-y-3">
+      <select className="input" value={id} onChange={(e) => setId(e.target.value)} aria-label="欠席・振替を登録する子">
+        <option value="">子どもを選ぶ…</option>
+        {kids.map((k) => (
+          <option key={k.id} value={k.id}>
+            {k.full_name}
+            {k.regular ? '（参加曜日）' : ''}
+          </option>
+        ))}
+      </select>
+      {kid && (
+        <>
+          <div className="grid grid-cols-4 gap-1 rounded-xl bg-bg p-1 text-sm font-semibold" role="radiogroup" aria-label="登録する内容">
+            {kinds.map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={kind === k}
+                disabled={k === 'join' && !canJoin}
+                onClick={() => setKind(k)}
+                className={`rounded-lg py-2 ${kind === k ? 'bg-white shadow-sm' : 'text-muted'} disabled:opacity-40`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {kind === 'join' ? (
+            <p className="text-xs text-muted">
+              {selfPractice
+                ? '自主練への参加として登録します（振替は使いません）。'
+                : kid.plan === 'weekly1'
+                  ? `振替を1回使います（いまの残り ${kid.balance}回）。`
+                  : '参加曜日が2日以上の子なので、振替は使わずに参加として登録します。'}
+            </p>
+          ) : (
+            <>
+              {kind !== 'absent' && (
+                <label className="block text-sm">
+                  <span className="label">{kind === 'late' ? '来る時刻' : '帰る時刻'}</span>
+                  <input type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} />
+                </label>
+              )}
+              <label className="block text-sm">
+                <span className="label">理由（任意）</span>
+                <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="例: 電話で連絡あり" />
+              </label>
+              {kind === 'absent' && <p className="text-xs text-muted">{kid.regular && !selfPractice ? '参加曜日の欠席なので、振替が1回たまります。' : '参加曜日ではないので、参加の取り消しとして扱います（使った振替は戻ります）。'}</p>}
+            </>
+          )}
+          <button type="button" className="btn-primary w-full" disabled={a.pending || (kind === 'join' && !canJoin)} onClick={submit}>
+            登録する
+          </button>
+        </>
+      )}
+      {a.error && <p className="text-sm text-danger">{a.error}</p>}
+      {a.info && <p className="text-sm font-semibold text-ok">{a.info}</p>}
+    </div>
+  )
+}
+
+/** 管理者: 欠席などの連絡を取り消す（たまった振替も戻る） */
+export function WithdrawAbsenceButton({ eventId, childId, name }: { eventId: string; childId: string; name: string }) {
+  const a = useAction()
+  return (
+    <button className="text-xs text-danger underline" disabled={a.pending} onClick={() => confirm(`${name}さんの連絡を取り消しますか？`) && a.run(() => withdrawAbsence(eventId, childId))}>
+      取消
+    </button>
+  )
+}
+
+/** 管理者: 振替・追加での参加を取り消す（使った振替は戻る） */
+export function LeaveExtraButton({ eventId, childId, name }: { eventId: string; childId: string; name: string }) {
+  const a = useAction()
+  return (
+    <button className="text-xs text-danger underline" disabled={a.pending} onClick={() => confirm(`${name}さんの参加を取り消しますか？（使った振替は戻ります）`) && a.run(() => leaveExtra(eventId, childId))}>
+      取消
+    </button>
   )
 }

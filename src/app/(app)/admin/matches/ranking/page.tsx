@@ -1,17 +1,15 @@
 import Link from 'next/link'
 import { requireAdmin } from '@/lib/auth'
 import { BridgeError, bridgeConfigured, ratingBridge, type MatchRecord, type RatingPlayer } from '@/lib/rating-bridge'
-import { arrivedToday } from '@/lib/matches'
+import { arrivedToday, kidsRanking } from '@/lib/matches'
 import { Notice, Page, PageHeader } from '@/components/ui'
 
 export const metadata = { title: 'ランキング' }
 
-const isStaff = (label: string | null) => /コーチ|OB|現役/.test(label ?? '')
-
 export default async function RankingPage({ searchParams }: PageProps<'/admin/matches/ranking'>) {
   await requireAdmin()
   const sp = await searchParams
-  const view = sp.view === 'today' ? 'today' : sp.view === 'all' ? 'all' : 'players'
+  const view = sp.view === 'today' ? 'today' : sp.view === 'all' ? 'all' : 'kids'
   let players: RatingPlayer[] = []
   let records: MatchRecord[] = []
   let error: string | null = bridgeConfigured() ? null : 'pconnect.jp との連携がまだ設定されていません'
@@ -24,11 +22,14 @@ export default async function RankingPage({ searchParams }: PageProps<'/admin/ma
   }
   const today = new Set((await arrivedToday()).map((k) => k.rating_player_id).filter((x): x is number => x != null))
   const rec = new Map(records.map((r) => [r.player_id, r]))
-  const list = players.filter((p) => (view === 'today' ? today.has(p.id) : view === 'players' ? !isStaff(p.label) : true))
+  // 子ども＝クラブのアプリのお子さんとつながっている選手。全員＝pconnect.jp の P-CONNECT 所属の全選手（コーチ・OBも）
+  const kids = await kidsRanking(players)
+  const kidName = new Map(kids.map((k) => [k.player.id, k.name]))
+  const list = view === 'all' ? players : kids.map((k) => k.player).filter((p) => view !== 'today' || today.has(p.id))
   const tabs: [string, string][] = [
-    ['players', '選手'],
-    ['today', `今日いる人（${today.size}）`],
-    ['all', 'コーチ・OBも'],
+    ['kids', `子ども（${kids.length}）`],
+    ['today', `今日いる子（${kids.filter((k) => today.has(k.player.id)).length}）`],
+    ['all', `全員（${players.length}）`],
   ]
   return (
     <>
@@ -37,7 +38,7 @@ export default async function RankingPage({ searchParams }: PageProps<'/admin/ma
         {error && <Notice tone="danger">{error}</Notice>}
         <nav className="grid grid-cols-3 gap-1 rounded-xl bg-bg p-1 text-sm font-semibold" aria-label="絞り込み">
           {tabs.map(([v, label]) => (
-            <Link key={v} href={`/admin/matches/ranking${v === 'players' ? '' : `?view=${v}`}`} aria-current={view === v ? 'page' : undefined} className={`rounded-lg py-2 text-center ${view === v ? 'bg-white shadow-sm' : 'text-muted'}`}>
+            <Link key={v} href={`/admin/matches/ranking${v === 'kids' ? '' : `?view=${v}`}`} aria-current={view === v ? 'page' : undefined} className={`rounded-lg py-2 text-center ${view === v ? 'bg-white shadow-sm' : 'text-muted'}`}>
               {label}
             </Link>
           ))}
@@ -59,8 +60,9 @@ export default async function RankingPage({ searchParams }: PageProps<'/admin/ma
                   <tr key={p.id} className={`border-b border-line last:border-0 ${today.has(p.id) && view !== 'today' ? 'bg-brand-soft/40' : ''}`}>
                     <td className="num px-3 py-2">{i + 1}</td>
                     <td className="py-2">
-                      <span className="font-semibold">{p.name}</span>
-                      {p.label && <span className="ml-1 text-xs text-muted">{p.label}</span>}
+                      <span className="font-semibold">{view === 'all' ? p.name : (kidName.get(p.id) ?? p.name)}</span>
+                      {view === 'all' && p.label && <span className="ml-1 text-xs text-muted">{p.label}</span>}
+                      {view === 'all' && kidName.has(p.id) && <span className="ml-1 rounded bg-brand-soft px-1 text-xs text-brand">クラブ</span>}
                     </td>
                     <td className="num py-2 text-right text-muted">{r ? `${r.wins}勝${r.losses}敗` : '—'}</td>
                     <td className="num px-3 py-2 text-right font-bold">{Math.round(p.rating)}</td>
@@ -71,6 +73,7 @@ export default async function RankingPage({ searchParams }: PageProps<'/admin/ma
           </table>
         </section>
         {view !== 'today' && today.size > 0 && <p className="text-xs text-muted">色のついた行は、今日到着している子です。</p>}
+        {view !== 'all' && <p className="text-xs text-muted">「子ども」には、ランダムマッチの画面で pconnect.jp の選手とつないだ子が出ます。</p>}
       </Page>
     </>
   )

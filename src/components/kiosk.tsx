@@ -81,6 +81,7 @@ export function KioskBoard({
   classes,
   guests,
   obs,
+  ranking,
 }: {
   title: string
   sub: string
@@ -88,7 +89,9 @@ export function KioskBoard({
   classes: { id: string; name: string }[]
   guests: Guest[]
   obs: { id: number; name: string }[]
+  ranking: { name: string; rating: number }[]
 }) {
+  const [showRanking, setShowRanking] = useState(false)
   const [others, setOthers] = useState(false)
   const [guestForm, setGuestForm] = useState<'trial' | 'ob' | null>(null)
   const [guestName, setGuestName] = useState('')
@@ -172,6 +175,11 @@ export function KioskBoard({
           <p className="text-xl font-bold">{title}</p>
           <p className="text-sm opacity-90">{sub}</p>
         </div>
+        {ranking.length > 0 && (
+          <button type="button" onClick={() => setShowRanking(true)} className="h-12 rounded-full bg-white/15 px-4 font-bold">
+            ランキング
+          </button>
+        )}
         <p className="text-lg font-bold">
           到着 {arrivedCount} / {expectedCount}
         </p>
@@ -279,6 +287,26 @@ export function KioskBoard({
             </ul>
           )}
         </section>
+      )}
+
+      {showRanking && (
+        <div className="fixed inset-0 z-20 flex flex-col bg-bg" role="dialog" aria-label="ランキング">
+          <div className="flex items-center gap-3 bg-brand px-5 py-4 text-white">
+            <p className="flex-1 text-xl font-bold">ランキング <span className="text-sm font-normal opacity-90">子ども</span></p>
+            <button type="button" onClick={() => setShowRanking(false)} className="h-12 rounded-full bg-white px-5 font-bold text-brand">
+              到着登録にもどる
+            </button>
+          </div>
+          <ol className="grid flex-1 auto-rows-min grid-cols-1 gap-2 overflow-y-auto p-4 sm:grid-cols-2">
+            {ranking.map((r, i) => (
+              <li key={r.name + i} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm">
+                <span className={`num w-10 text-center text-2xl font-bold ${i < 3 ? 'text-ball' : 'text-muted'}`}>{i + 1}</span>
+                <span className="flex-1 text-xl font-bold">{r.name}</span>
+                <span className="num text-xl font-bold text-brand">{r.rating}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
       )}
 
       {guestForm && (

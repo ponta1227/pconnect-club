@@ -8,6 +8,7 @@ import { KioskBoard, KioskUnlock } from '@/components/kiosk'
 import { expectedAttendees } from '@/lib/makeup'
 import { guestArrivals } from '@/lib/guests'
 import { bridgeConfigured, ratingBridge } from '@/lib/rating-bridge'
+import { kidsRanking } from '@/lib/matches'
 
 export const metadata: Metadata = { title: '到着登録', manifest: undefined }
 
@@ -28,6 +29,7 @@ export default async function KioskPage() {
         classes={[]}
         guests={[]}
         obs={[]}
+        ranking={await kioskRanking()}
       />
     )
   }
@@ -57,6 +59,17 @@ export default async function KioskPage() {
       classes={classes.map((c) => ({ id: c.id, name: c.name }))}
       guests={guests.map((g) => ({ id: g.id, kind: g.kind, name: g.name, arrived: fmtTime(g.arrived_at) }))}
       obs={obs.map((o) => ({ id: o.id, name: o.name }))}
+      ranking={await kioskRanking()}
     />
   )
+}
+
+/** タブレットで見せる、子どもだけのランキング（読めないときは空） */
+async function kioskRanking() {
+  if (!bridgeConfigured()) return []
+  try {
+    return (await kidsRanking(await ratingBridge.players())).map((k) => ({ name: k.name, rating: Math.round(k.player.rating) }))
+  } catch {
+    return []
+  }
 }

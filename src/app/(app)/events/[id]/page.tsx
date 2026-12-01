@@ -14,7 +14,7 @@ import { IconMap } from '@/components/icons'
 import { RsvpRows } from '@/components/rsvp'
 import { AbsenceRows } from '@/components/absence'
 import { guestArrivals } from '@/lib/guests'
-import { AdminChildPicker, CancelArrivalButton, EventAdminActions, PaymentCell, UnansweredList } from '@/components/event-panels'
+import { AdminAttendanceForm, LeaveExtraButton, WithdrawAbsenceButton, AdminChildPicker, CancelArrivalButton, EventAdminActions, PaymentCell, UnansweredList } from '@/components/event-panels'
 
 export const metadata = { title: '予定' }
 
@@ -95,6 +95,16 @@ export default async function EventPage({ params }: PageProps<'/events/[id]'>) {
   const absenceKids = e.uses_arrival ? await practiceKidsFor(e, mine, fmtTime) : []
   const expected = e.uses_arrival && user.isAdmin && !cancelled ? await expectedAttendees(id) : []
   const ended = practiceEnded(e)
+  const adminKids =
+    e.uses_arrival && user.isAdmin && !cancelled
+      ? (await practiceKidsFor(e, targets.map((t) => ({ id: t.id, full_name: t.full_name })), fmtTime)).map((k) => ({
+          id: k.id,
+          full_name: k.full_name,
+          regular: k.regular,
+          balance: k.balance,
+          plan: k.plan,
+        }))
+      : []
   const othersArrivals = canSeeOthers ? arrivals : []
 
   return (
@@ -286,6 +296,7 @@ export default async function EventPage({ params }: PageProps<'/events/[id]'>) {
                       <span className="rounded-md bg-brand-soft px-1.5 text-xs font-bold text-brand">{c.kind === 'credit' ? '振替' : '追加'}</span>
                     )}
                     {arrivedIds.has(c.id) && <span className="text-xs text-ok">✓</span>}
+                    {c.kind !== 'regular' && <LeaveExtraButton eventId={id} childId={c.id} name={c.full_name} />}
                   </li>
                 ))}
               </ul>
@@ -341,6 +352,7 @@ export default async function EventPage({ params }: PageProps<'/events/[id]'>) {
                     <div className="flex items-center gap-2">
                       <span className="rounded-md bg-ball-soft px-1.5 py-0.5 text-xs font-bold text-ball-ink">{KIND_LABEL[a.kind]}{a.at_time && ` ${a.at_time}`}</span>
                       <span className="flex-1 text-base font-semibold">{a.full_name}</span>
+                      <WithdrawAbsenceButton eventId={id} childId={a.child_id} name={a.full_name} />
                     </div>
                     {a.reason && <p className="mt-0.5">{a.reason}</p>}
                     <p className="text-xs text-muted">
@@ -350,6 +362,14 @@ export default async function EventPage({ params }: PageProps<'/events/[id]'>) {
                 ))}
               </ul>
             )}
+          </section>
+        )}
+
+        {e.uses_arrival && user.isAdmin && !cancelled && (
+          <section className="card space-y-2 p-4">
+            <h3 className="text-lg font-bold">欠席・振替を登録（管理者）</h3>
+            <p className="text-sm text-muted">電話や口頭で聞いた欠席・遅刻・早退や、振替での参加を代わりに登録できます。</p>
+            <AdminAttendanceForm eventId={id} kids={adminKids} selfPractice={!!e.self_practice} />
           </section>
         )}
 

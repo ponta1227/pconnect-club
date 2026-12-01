@@ -43,3 +43,14 @@ export function guessPlayer(fullName: string, players: RatingPlayer[], taken: Se
   }
   return null
 }
+
+/** クラブの子どもだけのランキング（pconnect.jp の選手とつながっている子、レーティングの高い順） */
+export async function kidsRanking(players: RatingPlayer[]) {
+  const linked = await sql<{ id: string; full_name: string; rating_player_id: number }[]>`
+    select id, full_name, rating_player_id from children where status = 'active' and rating_player_id is not null`
+  const byId = new Map(players.map((p) => [p.id, p]))
+  return linked
+    .filter((c) => byId.has(c.rating_player_id))
+    .map((c) => ({ childId: c.id, name: c.full_name, player: byId.get(c.rating_player_id)! }))
+    .sort((a, b) => b.player.rating - a.player.rating)
+}
