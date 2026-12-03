@@ -3,6 +3,9 @@ import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/auth'
 import { env } from '@/lib/env'
 import { Logo } from '@/components/logo'
+import { cookies } from 'next/headers'
+import { LineHandoff } from '@/components/line-handoff'
+import { LINE_CLAIM_COOKIE } from '@/lib/line-login'
 
 export const metadata = { title: 'ログイン' }
 
@@ -20,6 +23,7 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
   if (await getCurrentUser()) redirect('/')
   const { error } = await searchParams
   const message = typeof error === 'string' ? ERRORS[error] : undefined
+  const handoff = !!(await cookies()).get(LINE_CLAIM_COOKIE)
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-8 px-6 py-10">
       <div className="text-center">
@@ -27,7 +31,8 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
         <h1 className="mt-4 text-2xl font-bold">P-CONNECT Jr.</h1>
         <p className="mt-1 text-sm text-muted">クラブの予定・連絡をまとめて確認できます</p>
       </div>
-      {message && <p className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">{message}</p>}
+      {handoff && <LineHandoff />}
+      {message && !handoff && <p className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">{message}</p>}
       <a href="/api/auth/line/start" className="btn w-full bg-[#06C755] text-white hover:brightness-95">
         LINEでログイン
       </a>

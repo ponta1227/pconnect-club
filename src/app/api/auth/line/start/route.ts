@@ -1,23 +1,16 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { randomToken } from '@/lib/crypto'
 import { env } from '@/lib/env'
 import { lineAuthorizeUrl } from '@/lib/line'
-
-const COOKIE_OPTS = { httpOnly: true, sameSite: 'lax' as const, path: '/', maxAge: 600 }
+import { beginLineLogin, LINE_CLAIM_COOKIE } from '@/lib/line-login'
 
 export async function GET(req: NextRequest) {
   if (!env.lineChannelId()) {
     return NextResponse.redirect(new URL('/login?error=config', req.url))
   }
-  const state = randomToken(16)
-  const nonce = randomToken(16)
+  const q = req.nextUrl.searchParams
+  const { state, nonce, claim } = await beginLineLogin({ invite: q.get('invite'), setup: q.get('setup') })
   const res = NextResponse.redirect(lineAuthorizeUrl(state, nonce))
-  const secure = env.isProd()
-  res.cookies.set('pc_line_state', state, { ...COOKIE_OPTS, secure })
-  res.cookies.set('pc_line_nonce', nonce, { ...COOKIE_OPTS, secure })
-  const invite = req.nextUrl.searchParams.get('invite')
-  if (invite) res.cookies.set('pc_invite', invite, { ...COOKIE_OPTS, secure })
-  const setup = req.nextUrl.searchParams.get('setup')
-  if (setup) res.cookies.set('pc_setup', setup, { ...COOKIE_OPTS, secure })
+  // 始めた画面の目印。LINEから別のブラウザに戻っても、この画面で後からログインを受け取れる
+  res.cookies.set(LINE_CLAIM_COOKIE, claim, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 30 * 60, secure: env.isProd() })
   return res
 }

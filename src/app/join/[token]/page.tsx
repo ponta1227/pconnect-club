@@ -7,6 +7,9 @@ import { Logo } from '@/components/logo'
 import { devJoin } from '@/app/actions/dev'
 import { redirect } from 'next/navigation'
 import { JoinGate } from '@/components/join-gate'
+import { cookies } from 'next/headers'
+import { LineHandoff } from '@/components/line-handoff'
+import { LINE_CLAIM_COOKIE } from '@/lib/line-login'
 
 export async function generateMetadata({ params }: PageProps<'/join/[token]'>) {
   const { token } = await params
@@ -53,6 +56,7 @@ export default async function JoinPage({ params }: PageProps<'/join/[token]'>) {
         <h1 className="mt-4 text-xl font-bold">{title}</h1>
         <p className="mt-2 text-sm text-muted">{description}</p>
       </div>
+      {(await cookies()).get(LINE_CLAIM_COOKIE) && <LineHandoff />}
       <JoinGate>
         <div className="space-y-3">
           <a href={`/api/auth/line/start?invite=${encodeURIComponent(token)}`} className="btn w-full bg-[#06C755] text-white">
