@@ -15,7 +15,7 @@ export type AbsenceKid = {
   regular: boolean
   /** 自主練（都度「参加する」。振替は使わない） */
   self?: boolean
-  plan: 'none' | 'weekly1' | 'weekly2plus'
+  plan: 'none' | 'weekly1' | 'weekly2plus' | 'high' | 'leave'
   /** 参加曜日以外で参加予定 */
   extra: { uses_credit: boolean } | null
   /** 振替の残り */
@@ -101,11 +101,13 @@ export function AbsenceRows({ eventId, eventLabel, kids, tone = 'plain', ended =
                   </>
                 ) : k.self ? (
                   ended ? chip('muted', '自主練') : button('参加する', () => run(() => joinExtra(eventId, k.id)), { aria: `${k.full_name} この自主練に参加する`, strong: true })
+                ) : k.plan === 'high' ? (
+                  ended ? chip('muted', '不参加') : button('参加する', () => run(() => joinExtra(eventId, k.id)), { aria: `${k.full_name} この練習に参加する`, strong: true })
                 ) : k.plan === 'none' ? (
                   <a href="/children" className={band ? 'text-sm underline' : 'text-sm text-brand underline'}>参加曜日を設定する</a>
                 ) : ended ? (
                   chip('muted', '参加曜日ではありません')
-                ) : k.plan === 'weekly1' ? (
+                ) : k.plan === 'weekly1' || k.plan === 'leave' ? (
                   button(k.balance > 0 ? '振替で参加する' : '振替の残りがありません', () => run(() => joinExtra(eventId, k.id)), {
                     aria: `${k.full_name} 振替でこの練習に参加する`,
                     strong: k.balance > 0,
@@ -115,10 +117,10 @@ export function AbsenceRows({ eventId, eventLabel, kids, tone = 'plain', ended =
                   button('参加する', () => run(() => joinExtra(eventId, k.id)), { aria: `${k.full_name} この練習に参加する`, strong: true })
                 )}
               </div>
-              {!k.self && k.plan !== 'none' && (k.plan === 'weekly1' || k.balance !== 0) && (
+              {!k.self && k.plan !== 'none' && k.plan !== 'high' && (k.plan === 'weekly1' || k.plan === 'leave' || k.balance !== 0) && (
                 <p className={`text-right text-xs ${band ? 'opacity-80' : 'text-muted'}`}>
-                  振替の残り <span className="num text-sm">{k.balance}</span>回
-                  {!going && k.plan === 'weekly1' && k.balance > 0 && '（使うと1回へります）'}
+                  {k.plan === 'leave' && '休会中・'}振替の残り <span className="num text-sm">{k.balance}</span>回
+                  {!going && (k.plan === 'weekly1' || k.plan === 'leave') && k.balance > 0 && '（使うと1回へります）'}
                 </p>
               )}
             </li>

@@ -116,7 +116,10 @@ export default async function OnboardingPage({ searchParams }: PageProps<'/onboa
     const slots = await practiceSlots()
     const kids = await setupKids(user.id)
     const slotList = selectableSlots(slots).map((s) => ({ weekday: s.weekday, label: `${s.start_time}〜` }))
-    const ready = kids.length > 0 && kids.every((k) => k.weekdays.length > 0) && (enroll.route !== 'existing' || kids.every((k) => k.declared))
+    const ready =
+      kids.length > 0 &&
+      kids.every((k) => k.mode || k.weekdays.length > 0) &&
+      (enroll.route !== 'existing' || kids.every((k) => k.mode === 'high' || k.declared))
     return (
       <main className="mx-auto max-w-sm space-y-5 px-5 py-10">
         {head(
@@ -131,7 +134,7 @@ export default async function OnboardingPage({ searchParams }: PageProps<'/onboa
               {k.status === 'pending' && <span className="chip-muted ml-2 text-xs">承認待ち</span>}
             </p>
             <WeekdayPicker kid={k} slots={slotList} />
-            {enroll.route === 'existing' && <InitialCredits kid={k} />}
+            {enroll.route === 'existing' && k.mode !== 'high' && <InitialCredits kid={k} />}
           </section>
         ))}
         {ready || !enroll.route ? (
@@ -166,6 +169,7 @@ export default async function OnboardingPage({ searchParams }: PageProps<'/onboa
 async function setupKids(profileId: string): Promise<SetupKid[]> {
   return sql<SetupKid[]>`
     select c.id, c.full_name, c.weekdays, gc.status,
+      case when c.grade between 10 and 12 then 'high' when c.on_leave then 'leave' end as mode,
       exists (select 1 from makeup_credits m where m.child_id = c.id and m.reason = 'initial') as declared
     from guardian_children gc join children c on c.id = gc.child_id
     where gc.profile_id = ${profileId} and c.status = 'active'

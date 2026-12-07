@@ -8,7 +8,7 @@ import { sql } from '@/lib/db'
 import { adminIds, adultsForClasses, canActForChild, childAccountsForClasses, eventTargetChildIds, guardiansOf } from '@/lib/access'
 import { attachTo, detachMissing } from '@/lib/files'
 import { notifyLater } from '@/lib/notify'
-import { earnCredit, isRegularDay, onPracticeCancelled, onPracticeRestored, removeEarned } from '@/lib/makeup'
+import { earnCredit, hasWeekdays, isRegularDay, kidPlan, onPracticeCancelled, onPracticeRestored, removeEarned } from '@/lib/makeup'
 import { expandDates, type RecurrenceRule } from '@/lib/recurrence'
 import { defaultMemberDeadline, placement, rsvpOpen } from '@/lib/event-rules'
 import { fmtDateTime, fromDatetimeLocal, fromJst, jstDateStr } from '@/lib/time'
@@ -424,8 +424,11 @@ export async function reportAbsence(input: z.input<typeof AbsenceForm>) {
   const [e] = await sql<{ title: string; starts_at: Date; uses_arrival: boolean; self_practice: boolean }[]>`
     select e.title, e.starts_at, t.uses_arrival, e.self_practice from events e join event_types t on t.id = e.type_id where e.id = ${v.eventId}`
   if (!e?.uses_arrival) throw new Error('この予定では連絡できません')
-  const [child] = await sql<{ weekdays: number[] }[]>`select weekdays from children where id = ${v.childId}`
-  const regular = !!child && !e.self_practice && isRegularDay(child.weekdays, e.starts_at)
+  const [child] = await sql<{ weekdays: number[]; grade: number; on_leave: boolean }[]>`
+    select weekdays, grade, on_leave from children where id = ${v.childId}`
+  // 高校生には欠席・遅刻・早退の連絡はない（参加しないときは「取り消す」）
+  if (child && kidPlan(child) === 'high' && v.kind !== 'absent') throw new Error('高校生は欠席・遅刻の連絡はいりません。参加をやめるときは「取り消す」を押してください')
+  const regular = !!child && !e.self_practice && hasWeekdays(kidPlan(child)) && isRegularDay(child.weekdays, e.starts_at)
   // 参加曜日以外の日（振替などで参加予定）を休むときは、参加の取り消しとして扱う（使った振替は戻る）
   if (!regular && v.kind === 'absent') {
     await sql.begin(async (tx) => {

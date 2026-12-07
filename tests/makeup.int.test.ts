@@ -263,3 +263,61 @@ describe('予定の削除', () => {
     expect((await db`select 1 from makeup_credits where event_id is null and reason <> 'initial' and reason <> 'admin'`).length).toBe(0)
   })
 })
+
+describe('高校生と休会中', () => {
+  const setup = async () => {
+    const d = jstDay(8)
+    const [type] = await db<{ id: string }[]>`select id from event_types where uses_arrival order by sort limit 1`
+    const [ev] = await db<{ id: string }[]>`
+      insert into events (type_id, title, starts_at, ends_at)
+      values (${type.id}, '練習', ${d.date + 'T18:30:00+09:00'}::timestamptz, ${d.date + 'T20:30:00+09:00'}::timestamptz) returning id`
+    // 曜日が残っていても、高校生・休会中なら参加曜日として扱わない
+    const [hs] = await db<{ id: string }[]>`insert into children (full_name, kana, grade, weekdays) values ('こうこう', 'こうこう', 11, ${[d.dow]}::int[]) returning id`
+    const [lv] = await db<{ id: string }[]>`insert into children (full_name, kana, grade, weekdays) values ('きゅうかい', 'きゅうかい', 8, ${[d.dow]}::int[]) returning id`
+    for (const k of [hs.id, lv.id]) await db`insert into guardian_children (profile_id, child_id, status) values (${ids.parentB}, ${k}, 'approved')`
+    return { ev: ev.id, hs: hs.id, lv: lv.id, later: new Date(Date.parse(d.date + 'T23:00:00+09:00')) }
+  }
+
+  it('高校生は参加曜日を持たず、都度参加で振替を使わない。欠席・遅刻の連絡もなく、休みや無断でもたまらない', async () => {
+    const t = await setup()
+    as('parentB')
+    await expect(att.setWeekdays(t.hs, [1])).rejects.toThrow('高校生は参加曜日を決めません')
+    await expect(events.reportAbsence({ eventId: t.ev, childId: t.hs, kind: 'late', atTime: '19:00' })).rejects.toThrow('高校生')
+    expect((await att.joinExtra(t.ev, t.hs)).usedCredit).toBe(false)
+    expect((await makeup.expectedAttendees(t.ev)).map((e) => [e.id, e.kind])).toContainEqual([t.hs, 'extra'])
+    await att.leaveExtra(t.ev, t.hs)
+    expect((await makeup.expectedAttendees(t.ev)).map((e) => e.id)).not.toContain(t.hs)
+    await makeup.settleNoShows(t.later)
+    as('admin')
+    await events.cancelEvent(t.ev, false)
+    expect(await balance(t.hs)).toBe(0)
+    await events.reopenEvent(t.ev)
+    await expect(att.setOnLeave(t.hs, true)).rejects.toThrow('高校生は休会中にできません')
+  })
+
+  it('休会中は管理者だけが設定でき、参加曜日が外れる。振替を使って参加し、休みになると戻る。振替はたまらない', async () => {
+    const t = await setup()
+    as('parentB')
+    await expect(att.setOnLeave(t.lv, true)).rejects.toThrow()
+    as('admin')
+    await att.setOnLeave(t.lv, true)
+    expect((await db<{ weekdays: number[] }[]>`select weekdays from children where id = ${t.lv}`)[0].weekdays).toEqual([])
+    as('parentB')
+    await expect(att.setWeekdays(t.lv, [1])).rejects.toThrow('休会中')
+    await expect(att.joinExtra(t.ev, t.lv)).rejects.toThrow('振替の残りがありません')
+    as('admin')
+    await att.adjustCredits(t.lv, 1, 'テスト')
+    as('parentB')
+    expect((await att.joinExtra(t.ev, t.lv)).usedCredit).toBe(true)
+    expect(await balance(t.lv)).toBe(0)
+    as('admin')
+    await events.cancelEvent(t.ev, false)
+    expect(await balance(t.lv)).toBe(1) // 使った分が戻るだけで、休みの分はたまらない
+    await events.reopenEvent(t.ev)
+    await makeup.settleNoShows(t.later)
+    expect(await balance(t.lv)).toBe(1)
+    await att.setOnLeave(t.lv, false)
+    as('parentB')
+    await att.setWeekdays(t.lv, [1]) // 解除すると保護者が曜日を選べる
+  })
+})

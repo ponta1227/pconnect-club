@@ -14,17 +14,19 @@ export default async function MakeupPage({ searchParams }: PageProps<'/admin/mak
   await requireAdmin()
   const sp = await searchParams
   const q = typeof sp.q === 'string' ? sp.q.trim() : ''
-  const filter = sp.filter === 'unset' ? 'unset' : sp.filter === 'credits' ? 'credits' : 'all'
+  const filter = sp.filter === 'unset' ? 'unset' : sp.filter === 'credits' ? 'credits' : sp.filter === 'leave' ? 'leave' : 'all'
   const [kids, slots] = await Promise.all([
-    sql<{ id: string; full_name: string; kana: string; weekdays: number[] }[]>`
-      select id, full_name, kana, weekdays from children
+    sql<{ id: string; full_name: string; kana: string; weekdays: number[]; mode: 'high' | 'leave' | null }[]>`
+      select id, full_name, kana, weekdays,
+        case when grade between 10 and 12 then 'high' when on_leave then 'leave' end as mode
+      from children
       where status = 'active' and (${q} = '' or full_name like ${'%' + q + '%'} or kana like ${'%' + q + '%'})
       order by kana, full_name`,
     practiceSlots(),
   ])
   const balances = await creditBalances(kids.map((k) => k.id))
   const shown = kids.filter((k) =>
-    filter === 'unset' ? k.weekdays.length === 0 : filter === 'credits' ? (balances.get(k.id) ?? 0) > 0 : true,
+    filter === 'unset' ? !k.mode && k.weekdays.length === 0 : filter === 'leave' ? k.mode === 'leave' : filter === 'credits' ? (balances.get(k.id) ?? 0) > 0 : true,
   )
   const history = shown.length
     ? await sql<{ child_id: string; delta: number; reason: keyof typeof REASON; note: string; created_at: Date; event_at: Date | null }[]>`
@@ -34,7 +36,8 @@ export default async function MakeupPage({ searchParams }: PageProps<'/admin/mak
         order by m.created_at desc`
     : []
   const slotList = selectableSlots(slots).map((s) => ({ weekday: s.weekday, label: `${s.start_time}〜` }))
-  const unset = kids.filter((k) => k.weekdays.length === 0).length
+  const unset = kids.filter((k) => !k.mode && k.weekdays.length === 0).length
+  const onLeave = kids.filter((k) => k.mode === 'leave').length
 
   return (
     <>
@@ -49,6 +52,7 @@ export default async function MakeupPage({ searchParams }: PageProps<'/admin/mak
             <option value="all">全員</option>
             <option value="unset">曜日が未設定（{unset}人）</option>
             <option value="credits">振替が残っている</option>
+            <option value="leave">休会中（{onLeave}人）</option>
           </select>
           <button className="btn-secondary">表示</button>
         </form>
@@ -60,7 +64,10 @@ export default async function MakeupPage({ searchParams }: PageProps<'/admin/mak
               const h = history.filter((x) => x.child_id === k.id)
               return (
                 <li key={k.id} className="card space-y-2 p-4">
-                  <p className="font-bold">{k.full_name}</p>
+                  <p className="font-bold">
+                    {k.full_name}
+                    {k.mode === 'high' && <span className="chip-muted ml-2 text-xs">高校生</span>}
+                  </p>
                   <MakeupAdminRow kid={k} balance={balances.get(k.id) ?? 0} slots={slotList} />
                   {h.length > 0 && (
                     <details>

@@ -6,7 +6,7 @@ import { assertAdmin, assertAdult, requireUser } from '@/lib/auth'
 import { sql } from '@/lib/db'
 import { adminIds, canActForChild, eventTargetChildIds } from '@/lib/access'
 import { notifyLater } from '@/lib/notify'
-import { isRegularDay, loadPractice, planOf, practiceEnded } from '@/lib/makeup'
+import { isRegularDay, kidPlan, loadPractice, practiceEnded } from '@/lib/makeup'
 
 const uuid = z.string().uuid()
 const Weekdays = z.array(z.number().int().min(0).max(6)).max(7)
@@ -19,8 +19,8 @@ async function canSetupChild(user: { id: string; isAdmin: boolean }, childId: st
 }
 
 async function childRow(childId: string) {
-  const [c] = await sql<{ id: string; full_name: string; weekdays: number[] }[]>`
-    select id, full_name, weekdays from children where id = ${uuid.parse(childId)} and status = 'active'`
+  const [c] = await sql<{ id: string; full_name: string; weekdays: number[]; grade: number; on_leave: boolean }[]>`
+    select id, full_name, weekdays, grade, on_leave from children where id = ${uuid.parse(childId)} and status = 'active'`
   if (!c) throw new Error('お子さんが見つかりません')
   return c
 }
@@ -37,14 +37,15 @@ export async function joinExtra(eventId: string, childId: string) {
   if (!user.isAdmin && practiceEnded(e)) throw new Error('この練習は終わっています')
   if (!(await eventTargetChildIds(e.id)).includes(childId)) throw new Error('この練習の対象ではありません')
   const c = await childRow(childId)
-  const plan = planOf(c.weekdays)
-  // 自主練はだれでも都度参加でき、振替は使わない
-  if (!e.self_practice) {
+  const plan = kidPlan(c)
+  // 自主練はだれでも都度参加でき、振替は使わない。高校生はいつも都度参加（振替なし）
+  if (!e.self_practice && plan !== 'high' && plan !== 'leave') {
     if (plan === 'none') throw new Error('先に参加曜日を設定してください')
     if (isRegularDay(c.weekdays, e.starts_at)) throw new Error('この日はもともと参加の曜日です')
   }
 
-  const usesCredit = !e.self_practice && plan === 'weekly1'
+  // 参加曜日1日の子と休会中の子は、振替を1回使う
+  const usesCredit = !e.self_practice && (plan === 'weekly1' || plan === 'leave')
   await sql.begin(async (tx) => {
     // 同じ子の振替を同時に使われないように、子どもの行をロック
     await tx`select id from children where id = ${childId} for update`
@@ -83,6 +84,19 @@ export async function leaveExtra(eventId: string, childId: string) {
 }
 
 /**
+ * 管理者: 小中学生を休会中にする／解除する。休会中にすると参加曜日は外れる（振替の残りはそのまま）。
+ * 休会中は振替がたまらず、練習には振替を1回使って参加する。
+ */
+export async function setOnLeave(childId: string, on: boolean) {
+  const user = await requireUser()
+  assertAdmin(user)
+  const c = await childRow(childId)
+  if (on && kidPlan({ ...c, on_leave: false }) === 'high') throw new Error('高校生は休会中にできません（もともと参加曜日がありません）')
+  await sql`update children set on_leave = ${on}, weekdays = case when ${on}::boolean then '{}'::int[] else weekdays end where id = ${c.id}`
+  refresh()
+}
+
+/**
  * 参加曜日を決める。保護者は「まだ決めていないとき」だけ（変更は管理者に依頼）。管理者はいつでも変更できる。
  */
 export async function setWeekdays(childId: string, weekdays: number[]) {
@@ -91,6 +105,9 @@ export async function setWeekdays(childId: string, weekdays: number[]) {
   const days = [...new Set(Weekdays.parse(weekdays))].sort()
   if (!(await canSetupChild(user, childId))) throw new Error('権限がありません')
   const c = await childRow(childId)
+  const plan = kidPlan(c)
+  if (plan === 'high' && days.length > 0) throw new Error('高校生は参加曜日を決めません。練習ごとに「参加する」を押してください')
+  if (plan === 'leave' && days.length > 0) throw new Error('休会中のお子さんは参加曜日を決めません（休会を解除すると選べます）')
   if (!user.isAdmin && c.weekdays.length > 0) throw new Error('参加曜日の変更は、クラブの管理者に連絡してください')
   if (!user.isAdmin && days.length === 0) throw new Error('参加する曜日を1つ以上選んでください')
   const slots = (await sql<{ weekday: number }[]>`select weekday from practice_slots where mode = 'regular'`).map((s) => s.weekday)

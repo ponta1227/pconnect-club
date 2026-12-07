@@ -12,11 +12,29 @@ import { jstParts } from './time'
  * - たまるのは 2026年12月1日以降の練習から（MAKEUP_EARN_FROM）。移行時の申告（initial）はそのまま。
  * - 自主練（events.self_practice）は、だれの参加曜日にもならない。参加は都度「参加する」で、振替は使わない・たまらない。
  * - 金曜日などの都度参加の曜日（practice_slots.mode = 'dropin'）は、参加曜日に選べない。
+ * - 高校生（学年 10-12）は参加曜日を持たない。練習ごとに「参加する」を押す。振替・欠席の考え方はない（kidPlan = 'high'）。
+ * - 休会中の小中学生（children.on_leave）は参加曜日を持たない。振替を1回使って参加できる。振替はたまらない（kidPlan = 'leave'）。
  */
 
-export type Plan = 'none' | 'weekly1' | 'weekly2plus'
+export type Plan = 'none' | 'weekly1' | 'weekly2plus' | 'high' | 'leave'
 
-export function planOf(weekdays: number[]): Plan {
+export function isHighSchool(grade: number): boolean {
+  return grade >= 10 && grade <= 12
+}
+
+/** 子どもの参加の仕方。高校生・休会中が先、それ以外は参加曜日の数で決まる */
+export function kidPlan(k: { weekdays: number[]; grade: number; on_leave: boolean }): Plan {
+  if (isHighSchool(k.grade)) return 'high'
+  if (k.on_leave) return 'leave'
+  return planOf(k.weekdays)
+}
+
+/** 参加曜日を持つ（＝欠席・無断・クラブ都合の休みで振替がたまる）子か */
+export function hasWeekdays(plan: Plan): boolean {
+  return plan === 'weekly1' || plan === 'weekly2plus'
+}
+
+export function planOf(weekdays: number[]): 'none' | 'weekly1' | 'weekly2plus' {
   if (weekdays.length === 0) return 'none'
   return weekdays.length === 1 ? 'weekly1' : 'weekly2plus'
 }
@@ -54,7 +72,8 @@ export async function regularChildrenFor(e: Practice): Promise<string[]> {
   if (targets.length === 0) return []
   const dow = jstParts(e.starts_at).dow
   const rows = await sql<{ id: string }[]>`
-    select id from children where id = any(${targets}::uuid[]) and status = 'active' and ${dow}::int = any(weekdays)`
+    select id from children where id = any(${targets}::uuid[]) and status = 'active' and ${dow}::int = any(weekdays)
+      and not on_leave and grade not between 10 and 12`
   return rows.map((r) => r.id)
 }
 
@@ -144,8 +163,8 @@ export async function practiceKidsFor(
   if (kids.length === 0) return []
   const ids = kids.map((k) => k.id)
   const [rows, balances] = await Promise.all([
-    sql<{ id: string; weekdays: number[]; arrived_at: Date | null; uses_credit: boolean | null; kind: 'absent' | 'late' | 'early' | null; at_time: string | null; reason: string | null }[]>`
-      select c.id, c.weekdays,
+    sql<{ id: string; weekdays: number[]; grade: number; on_leave: boolean; arrived_at: Date | null; uses_credit: boolean | null; kind: 'absent' | 'late' | 'early' | null; at_time: string | null; reason: string | null }[]>`
+      select c.id, c.weekdays, c.grade, c.on_leave,
         (select arrived_at from arrivals a where a.event_id = ${e.id} and a.child_id = c.id and a.cancelled_at is null) as arrived_at,
         px.uses_credit, ar.kind, ar.at_time, ar.reason
       from children c
@@ -157,12 +176,13 @@ export async function practiceKidsFor(
   return kids.map((k) => {
     const r = rows.find((x) => x.id === k.id)
     const weekdays = r?.weekdays ?? []
+    const plan = kidPlan({ weekdays, grade: r?.grade ?? 0, on_leave: r?.on_leave ?? false })
     return {
       id: k.id,
       full_name: k.full_name,
       weekdays,
-      plan: planOf(weekdays),
-      regular: !e.self_practice && isRegularDay(weekdays, e.starts_at),
+      plan,
+      regular: !e.self_practice && hasWeekdays(plan) && isRegularDay(weekdays, e.starts_at),
       self: !!e.self_practice,
       extra: r?.uses_credit == null ? null : { uses_credit: r.uses_credit },
       balance: balances.get(k.id) ?? 0,

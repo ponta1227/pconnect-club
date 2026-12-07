@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { adjustCredits, declareInitialCredits, setWeekdays } from '@/app/actions/attendance'
+import { adjustCredits, declareInitialCredits, setOnLeave, setWeekdays } from '@/app/actions/attendance'
 import { registerNewChild } from '@/app/actions/enroll'
 import { GRADE_OPTIONS } from '@/lib/grades'
 
@@ -9,7 +9,15 @@ const DOW = ['日', '月', '火', '水', '木', '金', '土']
 const ORDER = [1, 2, 3, 4, 5, 6, 0]
 
 export type Slot = { weekday: number; label: string }
-export type SetupKid = { id: string; full_name: string; weekdays: number[]; declared: boolean; status: 'pending' | 'approved' }
+export type SetupKid = {
+  id: string
+  full_name: string
+  weekdays: number[]
+  declared: boolean
+  status: 'pending' | 'approved'
+  /** 高校生・休会中は参加曜日を選ばない */
+  mode?: 'high' | 'leave' | null
+}
 
 /** 参加曜日を選ぶ（保存すると、その曜日の練習は自動で参加になる） */
 export function WeekdayPicker({ kid, slots, locked = false }: { kid: SetupKid; slots: Slot[]; locked?: boolean }) {
@@ -18,6 +26,17 @@ export function WeekdayPicker({ kid, slots, locked = false }: { kid: SetupKid; s
   const [pending, start] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const available = ORDER.filter((d) => slots.some((s) => s.weekday === d))
+
+  if (kid.mode === 'high' || kid.mode === 'leave') {
+    return (
+      <p className="text-[0.95rem]">
+        参加曜日: <b>なし</b>
+        <span className="ml-1 text-xs text-muted">
+          {kid.mode === 'high' ? '（高校生は練習ごとに「参加する」を押します）' : '（休会中。振替を使って参加できます）'}
+        </span>
+      </p>
+    )
+  }
 
   if (saved || locked) {
     return (
@@ -161,7 +180,15 @@ export function NewChildForm() {
 }
 
 /** 管理者: 参加曜日の変更と、振替の回数の手直し */
-export function MakeupAdminRow({ kid, balance, slots }: { kid: { id: string; full_name: string; weekdays: number[] }; balance: number; slots: Slot[] }) {
+export function MakeupAdminRow({
+  kid,
+  balance,
+  slots,
+}: {
+  kid: { id: string; full_name: string; weekdays: number[]; mode: 'high' | 'leave' | null }
+  balance: number
+  slots: Slot[]
+}) {
   const [days, setDays] = useState<number[]>(kid.weekdays)
   const [delta, setDelta] = useState(0)
   const [note, setNote] = useState('')
@@ -181,6 +208,17 @@ export function MakeupAdminRow({ kid, balance, slots }: { kid: { id: string; ful
     })
   return (
     <div className="space-y-2">
+      {kid.mode === 'high' ? (
+        <p className="text-sm text-muted">高校生：参加曜日・振替・欠席はありません。練習ごとに「参加する」で参加します。</p>
+      ) : kid.mode === 'leave' ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="chip-wait">休会中</span>
+          <span className="flex-1 text-sm text-muted">参加曜日なし。振替を使って参加できます。</span>
+          <button type="button" className="btn-secondary btn-sm" disabled={pending} onClick={() => run(() => setOnLeave(kid.id, false), '休会を解除しました。参加曜日を選んでください')}>
+            休会を解除
+          </button>
+        </div>
+      ) : (
       <div className="flex flex-wrap items-center gap-1.5">
         {available.map((d) => {
           const on = days.includes(d)
@@ -202,7 +240,20 @@ export function MakeupAdminRow({ kid, balance, slots }: { kid: { id: string; ful
             曜日を保存
           </button>
         )}
+        <button
+          type="button"
+          className="btn-ghost btn-sm ml-auto"
+          disabled={pending}
+          onClick={() => {
+            if (window.confirm(`${kid.full_name}さんを休会中にします。参加曜日は外れます（振替の残りはそのまま）。よろしいですか？`))
+              run(() => setOnLeave(kid.id, true), '休会中にしました')
+          }}
+        >
+          休会中にする
+        </button>
       </div>
+      )}
+      {kid.mode !== 'high' && (
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span>
           振替の残り <b className="num text-lg">{balance}</b>回
@@ -232,6 +283,7 @@ export function MakeupAdminRow({ kid, balance, slots }: { kid: { id: string; ful
           </>
         )}
       </div>
+      )}
       {msg && <p className="text-xs text-muted">{msg}</p>}
     </div>
   )

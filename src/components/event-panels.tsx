@@ -207,7 +207,7 @@ export function EventAdminActions({ eventId, cancelled, series }: { eventId: str
   )
 }
 
-type AttKid = { id: string; full_name: string; regular: boolean; balance: number; plan: 'none' | 'weekly1' | 'weekly2plus' }
+type AttKid = { id: string; full_name: string; regular: boolean; balance: number; plan: 'none' | 'weekly1' | 'weekly2plus' | 'high' | 'leave' }
 
 /** 管理者: 子どもを選んで、欠席・遅刻・早退の連絡や、振替（参加曜日以外の日）での参加を代わりに登録する */
 export function AdminAttendanceForm({ eventId, kids, selfPractice }: { eventId: string; kids: AttKid[]; selfPractice: boolean }) {
@@ -218,17 +218,22 @@ export function AdminAttendanceForm({ eventId, kids, selfPractice }: { eventId: 
   const [reason, setReason] = useState('')
   const kid = kids.find((k) => k.id === id)
   const canJoin = !!kid && (selfPractice || (!kid.regular && kid.plan !== 'none'))
-  const kinds: [typeof kind, string][] = [
-    ['absent', '欠席'],
-    ['late', '遅刻'],
-    ['early', '早退'],
-    ['join', selfPractice ? '参加' : '振替で参加'],
-  ]
+  const high = kid?.plan === 'high'
+  // 高校生は欠席・遅刻・早退の考え方がないので「参加」だけ
+  const kinds: [typeof kind, string][] = high
+    ? [['join', '参加']]
+    : [
+        ['absent', '欠席'],
+        ['late', '遅刻'],
+        ['early', '早退'],
+        ['join', selfPractice ? '参加' : '振替で参加'],
+      ]
+  const curKind = high ? 'join' : kind
   const submit = () =>
     a.run(
-      () => (kind === 'join' ? joinExtra(eventId, id) : reportAbsence({ eventId, childId: id, kind, atTime: kind === 'absent' ? '' : time, reason })),
+      () => (curKind === 'join' ? joinExtra(eventId, id) : reportAbsence({ eventId, childId: id, kind: curKind, atTime: curKind === 'absent' ? '' : time, reason })),
       () => {
-        a.setInfo(`${kid?.full_name}さんの${kinds.find((k) => k[0] === kind)?.[1]}を登録しました`)
+        a.setInfo(`${kid?.full_name}さんの${kinds.find((k) => k[0] === curKind)?.[1]}を登録しました`)
         setId('')
         setTime('')
         setReason('')
@@ -241,38 +246,40 @@ export function AdminAttendanceForm({ eventId, kids, selfPractice }: { eventId: 
         {kids.map((k) => (
           <option key={k.id} value={k.id}>
             {k.full_name}
-            {k.regular ? '（参加曜日）' : ''}
+            {k.regular ? '（参加曜日）' : k.plan === 'high' ? '（高校生）' : k.plan === 'leave' ? '（休会中）' : ''}
           </option>
         ))}
       </select>
       {kid && (
         <>
-          <div className="grid grid-cols-4 gap-1 rounded-xl bg-bg p-1 text-sm font-semibold" role="radiogroup" aria-label="登録する内容">
+          <div className={`grid ${high ? 'grid-cols-1' : 'grid-cols-4'} gap-1 rounded-xl bg-bg p-1 text-sm font-semibold`} role="radiogroup" aria-label="登録する内容">
             {kinds.map(([k, label]) => (
               <button
                 key={k}
                 type="button"
                 role="radio"
-                aria-checked={kind === k}
+                aria-checked={curKind === k}
                 disabled={k === 'join' && !canJoin}
                 onClick={() => setKind(k)}
-                className={`rounded-lg py-2 ${kind === k ? 'bg-white shadow-sm' : 'text-muted'} disabled:opacity-40`}
+                className={`rounded-lg py-2 ${curKind === k ? 'bg-white shadow-sm' : 'text-muted'} disabled:opacity-40`}
               >
                 {label}
               </button>
             ))}
           </div>
-          {kind === 'join' ? (
+          {curKind === 'join' ? (
             <p className="text-xs text-muted">
               {selfPractice
                 ? '自主練への参加として登録します（振替は使いません）。'
-                : kid.plan === 'weekly1'
-                  ? `振替を1回使います（いまの残り ${kid.balance}回）。`
+                : kid.plan === 'high'
+                  ? '高校生なので、振替は使わずに参加として登録します。'
+                : kid.plan === 'weekly1' || kid.plan === 'leave'
+                  ? `${kid.plan === 'leave' ? '休会中なので、' : ''}振替を1回使います（いまの残り ${kid.balance}回）。`
                   : '参加曜日が2日以上の子なので、振替は使わずに参加として登録します。'}
             </p>
           ) : (
             <>
-              {kind !== 'absent' && (
+              {curKind !== 'absent' && (
                 <label className="block text-sm">
                   <span className="label">{kind === 'late' ? '来る時刻' : '帰る時刻'}</span>
                   <input type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} />
@@ -285,7 +292,7 @@ export function AdminAttendanceForm({ eventId, kids, selfPractice }: { eventId: 
               {kind === 'absent' && <p className="text-xs text-muted">{kid.regular && !selfPractice ? '参加曜日の欠席なので、振替が1回たまります。' : '参加曜日ではないので、参加の取り消しとして扱います（使った振替は戻ります）。'}</p>}
             </>
           )}
-          <button type="button" className="btn-primary w-full" disabled={a.pending || (kind === 'join' && !canJoin)} onClick={submit}>
+          <button type="button" className="btn-primary w-full" disabled={a.pending || (curKind === 'join' && !canJoin)} onClick={submit}>
             登録する
           </button>
         </>
