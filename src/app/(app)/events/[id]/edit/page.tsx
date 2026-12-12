@@ -5,6 +5,7 @@ import { attachmentsFor } from '@/lib/files'
 import { jstDateStr, jstTimeStr, toDatetimeLocal } from '@/lib/time'
 import { Page, PageHeader } from '@/components/ui'
 import { EventForm } from '@/components/event-form'
+import { EventDeletePanel } from '@/components/event-panels'
 
 export const metadata = { title: '予定を編集' }
 
@@ -45,6 +46,7 @@ export default async function EditEventPage({ params }: PageProps<'/events/[id]/
             attachments: files.get(id) ?? [],
           }}
         />
+        <EventDeletePanel eventId={e.id} series={!!e.series_id} />
       </Page>
     </>
   )

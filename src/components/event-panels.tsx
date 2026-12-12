@@ -157,6 +157,48 @@ export function CancelArrivalButton({ arrivalId, name }: { arrivalId: string; na
   )
 }
 
+/** 管理者: 予定の削除だけ（編集画面の下に出す） */
+export function EventDeletePanel({ eventId, series }: { eventId: string; series: boolean }) {
+  const a = useAction()
+  const [open, setOpen] = useState(false)
+  const [scope, setScope] = useState<'this' | 'following' | 'all'>('this')
+  return (
+    <section className="card mt-8 space-y-3 p-4">
+      <h2 className="font-bold">この予定を削除</h2>
+      {!open ? (
+        <button className="btn-secondary w-full text-danger" onClick={() => setOpen(true)}>
+          この予定を削除する
+        </button>
+      ) : (
+        <div className="space-y-2 rounded-xl bg-danger-soft p-3">
+          {series &&
+            (
+              [
+                ['this', 'この予定のみ'],
+                ['following', 'これ以降すべて'],
+                ['all', 'すべて'],
+              ] as const
+            ).map(([v, l]) => (
+              <label key={v} className="flex items-center gap-2 text-sm">
+                <input type="radio" checked={scope === v} onChange={() => setScope(v)} className="h-4 w-4" /> {l}
+              </label>
+            ))}
+          <p className="text-xs text-danger">参加登録・到着記録も削除され、元に戻せません。休みの日は「中止」をおすすめします。通知は送られません。</p>
+          <div className="flex gap-2">
+            <button className="btn-secondary flex-1" disabled={a.pending} onClick={() => setOpen(false)}>
+              やめる
+            </button>
+            <button className="btn-danger flex-1" disabled={a.pending} onClick={() => a.run(() => deleteEvent(eventId, scope))}>
+              削除する
+            </button>
+          </div>
+        </div>
+      )}
+      {a.error && <p className="text-sm text-danger">{a.error}</p>}
+    </section>
+  )
+}
+
 /** 管理者: 中止・再開・削除 */
 export function EventAdminActions({ eventId, cancelled, series }: { eventId: string; cancelled: boolean; series: boolean }) {
   const a = useAction()

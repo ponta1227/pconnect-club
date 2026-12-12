@@ -831,4 +831,22 @@ test.describe.serial('主要フロー', () => {
     await admin.locator('li.card').filter({ hasText: '山田花子' }).getByRole('button', { name: '休会を解除' }).click()
     await expect(admin.getByText('休会を解除しました')).toBeVisible()
   })
+
+  test('予定の編集画面から予定を削除できる', async () => {
+    await admin.setViewportSize({ width: 390, height: 844 })
+    await admin.goto(`/events/new?date=${addDaysJst(30)}`)
+    await admin.locator('input[name=title]').fill('消す予定')
+    await admin.locator('input[name=start_time]').fill('10:00')
+    await admin.locator('input[name=end_time]').fill('12:00')
+    await admin.getByRole('button', { name: '登録する' }).click()
+    await admin.waitForURL(/\/events\/[0-9a-f-]{36}$/)
+    const url = new URL(admin.url()).pathname
+    await admin.getByRole('link', { name: '編集' }).click()
+    await admin.getByRole('button', { name: 'この予定を削除する' }).click()
+    await admin.getByText('この予定を削除').scrollIntoViewIfNeeded()
+    await admin.getByRole('button', { name: '削除する', exact: true }).click()
+    await admin.waitForURL(/\/events\?date=/)
+    const res = await admin.goto(url)
+    expect(res?.status()).toBe(404)
+  })
 })
