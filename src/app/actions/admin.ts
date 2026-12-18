@@ -292,18 +292,18 @@ export async function removeMember(profileId: string) {
   refresh()
 }
 
-/** クラブ招待リンクを発行し直す（BAND移行用・新規入会用はそれぞれ1本ずつ有効） */
-export async function regenerateClubInvite(audience: 'existing' | 'new' = 'existing') {
+/** クラブ招待リンクを発行し直す（BAND移行用・新規入会用・OB用はそれぞれ1本ずつ有効） */
+export async function regenerateClubInvite(audience: 'existing' | 'new' | 'ob' = 'existing') {
   const user = await admin()
-  const a = audience === 'new' ? 'new' : 'existing'
+  const a = audience === 'new' || audience === 'ob' ? audience : 'existing'
   await sql`update invites set revoked_at = now() where kind = 'club' and audience = ${a} and revoked_at is null`
   const { url } = await createInvite('club', user.id, [], false, a)
   return { url }
 }
 
-export async function revokeClubInvite(audience: 'existing' | 'new' = 'existing') {
+export async function revokeClubInvite(audience: 'existing' | 'new' | 'ob' = 'existing') {
   await admin()
-  const a = audience === 'new' ? 'new' : 'existing'
+  const a = audience === 'new' || audience === 'ob' ? audience : 'existing'
   await sql`update invites set revoked_at = now() where kind = 'club' and audience = ${a} and revoked_at is null`
   refresh()
 }

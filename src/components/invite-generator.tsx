@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react'
 import { regenerateClubInvite } from '@/app/actions/admin'
 import { CopyButton } from './client'
 
-export function InviteGenerator({ audience = 'existing', label = '招待リンクを発行' }: { audience?: 'existing' | 'new'; label?: string }) {
+export function InviteGenerator({ audience = 'existing', label = '招待リンクを発行' }: { audience?: 'existing' | 'new' | 'ob'; label?: string }) {
   const [url, setUrl] = useState<string | null>(null)
   const [pending, start] = useTransition()
   return (

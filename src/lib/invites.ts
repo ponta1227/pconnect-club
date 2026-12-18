@@ -8,7 +8,7 @@ import { syncStaffRooms } from './staff-chat'
 
 export type InviteKind = 'club' | 'family' | 'child'
 /** クラブ招待の相手: BANDから移行する人／新しく入会する人 */
-export type InviteAudience = 'existing' | 'new'
+export type InviteAudience = 'existing' | 'new' | 'ob'
 export type InviteRow = {
   id: string
   kind: InviteKind

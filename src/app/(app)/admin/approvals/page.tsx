@@ -12,7 +12,7 @@ export const metadata = { title: '承認待ち' }
 export default async function ApprovalsPage() {
   await requireAdmin()
   const [links, accounts] = await Promise.all([
-    sql<{ profile_id: string; child_id: string; guardian: string; child: string; grade: number; created_at: Date; others: string[]; join_route: 'existing' | 'new' | null; payment_reported_at: Date | null; payment_confirmed_at: Date | null; weekdays: number[]; initial: number | null; same_name: number }[]>`
+    sql<{ profile_id: string; child_id: string; guardian: string; child: string; grade: number; created_at: Date; others: string[]; join_route: 'existing' | 'new' | 'ob' | null; payment_reported_at: Date | null; payment_confirmed_at: Date | null; weekdays: number[]; initial: number | null; same_name: number }[]>`
       select gc.profile_id, gc.child_id, p.display_name as guardian, c.full_name as child, c.grade, gc.created_at,
         p.join_route, p.payment_reported_at, p.payment_confirmed_at, c.weekdays,
         (select sum(delta)::int from makeup_credits m where m.child_id = c.id and m.reason = 'initial') as initial,
@@ -52,7 +52,7 @@ export default async function ApprovalsPage() {
                   {l.others.length > 0 && `・登録済みの保護者: ${l.others.join('、')}`}
                 </p>
                 <p className="text-sm">
-                  {l.join_route === 'new' ? '新規入会' : l.join_route === 'existing' ? 'BANDから移行' : '招待'}
+                  {l.join_route === 'new' ? '新規入会' : l.join_route === 'existing' ? 'BANDから移行' : l.join_route === 'ob' ? 'OB（高校生）' : '招待'}
                   ・参加曜日: {l.weekdays.length ? l.weekdays.map((d) => '日月火水木金土'[d]).join('・') : '未設定'}
                   {l.initial != null && `・申告した振替: ${l.initial}回`}
                 </p>

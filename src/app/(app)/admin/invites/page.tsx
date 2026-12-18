@@ -15,14 +15,14 @@ export default async function InvitesPage({ searchParams }: PageProps<'/admin/in
   const sp = await searchParams
   const roster = await migrationRoster()
   const [current, [settings]] = await Promise.all([
-    sql<{ audience: 'existing' | 'new'; created_at: Date; by: string | null }[]>`
+    sql<{ audience: 'existing' | 'new' | 'ob'; created_at: Date; by: string | null }[]>`
       select distinct on (i.audience) i.audience, i.created_at, p.display_name as by
       from invites i left join profiles p on p.id = i.created_by
       where i.kind = 'club' and i.revoked_at is null order by i.audience, i.created_at desc`,
     sql<{ form_url: string; payment_url: string }[]>`select form_url, payment_url from app_settings where id = 1`,
   ])
 
-  const block = (audience: 'existing' | 'new', title: string, flow: string) => {
+  const block = (audience: 'existing' | 'new' | 'ob', title: string, flow: string) => {
     const c = current.find((x) => x.audience === audience)
     return (
       <section className="card space-y-3 p-4 text-sm">
@@ -32,7 +32,7 @@ export default async function InvitesPage({ searchParams }: PageProps<'/admin/in
           {c ? `有効なリンクがあります（${fmtDateTime(c.created_at)} ${c.by ?? ''} 発行）。` : '有効なリンクはありません。'}
           リンクは保存していないので、必要なときに発行し直してください（発行し直すと古いリンクは使えなくなります）。
         </p>
-        <InviteGenerator audience={audience} label={audience === 'new' ? '新規入会の招待リンクを発行' : '移行用の招待リンクを発行'} />
+        <InviteGenerator audience={audience} label={audience === 'new' ? '新規入会の招待リンクを発行' : audience === 'ob' ? 'OB（高校生）の招待リンクを発行' : '移行用の招待リンクを発行'} />
         {c && (
           <ActionButton action={revokeClubInvite.bind(null, audience)} className="btn-ghost btn-sm text-danger" confirm="このリンクを無効にしますか？">
             リンクを無効にする
@@ -55,6 +55,11 @@ export default async function InvitesPage({ searchParams }: PageProps<'/admin/in
           'new',
           '新しく入会する方へ',
           '流れ: LINEでログイン → Googleフォーム → 決済ページ → お子さんの名前を登録 → 参加曜日を選ぶ → 完了。入金を確認してから、承認待ちの画面でお子さんを承認してください。',
+        )}
+        {block(
+          'ob',
+          'OB（高校生）の保護者の方へ',
+          '流れ: LINEかメールでログイン → クラブのご案内 → お子さんの名前を高校生として登録 → 完了（フォーム・支払いはありません）。承認待ちの画面でお子さんを承認してください。高校生は参加曜日・振替がなく、練習ごとに「参加する」を押します。お子さん本人用のログインは、保護者が「お子さん・家族の管理」で作れます。',
         )}
 
         <section className="card space-y-3 p-4">

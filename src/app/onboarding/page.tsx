@@ -123,10 +123,12 @@ export default async function OnboardingPage({ searchParams }: PageProps<'/onboa
     return (
       <main className="mx-auto max-w-sm space-y-5 px-5 py-10">
         {head(
-          'お子さんと参加曜日',
-          'お子さんの名前を入力して登録し、参加する曜日を選んでください。クラブの管理者が確認すると、到着の通知などが届くようになります。',
+          enroll.route === 'ob' ? 'お子さんの登録' : 'お子さんと参加曜日',
+          enroll.route === 'ob'
+            ? 'お子さん（高校生）の名前を入力して登録してください。参加曜日はありません。練習ごとに「参加する」を押して参加します。クラブの管理者が確認すると使えるようになります。'
+            : 'お子さんの名前を入力して登録し、参加する曜日を選んでください。クラブの管理者が確認すると、到着の通知などが届くようになります。',
         )}
-        <NewChildForm />
+        <NewChildForm highOnly={enroll.route === 'ob'} />
         {kids.map((k) => (
           <section key={k.id} className="card space-y-3 p-4">
             <p className="font-bold">

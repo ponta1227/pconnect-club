@@ -3,7 +3,7 @@ import { sql } from './db'
 
 export type EnrollStep = 'form' | 'payment' | 'guide' | 'children' | 'notify'
 export type EnrollState = {
-  route: 'existing' | 'new' | null
+  route: 'existing' | 'new' | 'ob' | null
   formUrl: string
   paymentUrl: string
   formSubmitted: boolean
@@ -13,7 +13,7 @@ export type EnrollState = {
 }
 
 export async function enrollState(profileId: string): Promise<EnrollState> {
-  const [row] = await sql<{ join_route: 'existing' | 'new' | null; form_submitted_at: Date | null; payment_reported_at: Date | null; form_url: string | null; payment_url: string | null; has_guide: boolean | null }[]>`
+  const [row] = await sql<{ join_route: 'existing' | 'new' | 'ob' | null; form_submitted_at: Date | null; payment_reported_at: Date | null; form_url: string | null; payment_url: string | null; has_guide: boolean | null }[]>`
     select p.join_route, p.form_submitted_at, p.payment_reported_at, s.form_url, s.payment_url, (s.guide_text <> '') as has_guide
     from profiles p left join app_settings s on s.id = 1 where p.id = ${profileId}`
   return {
@@ -29,7 +29,8 @@ export async function enrollState(profileId: string): Promise<EnrollState> {
 /** この保護者がたどる手順（URLが設定されていない手順は飛ばす） */
 export function enrollSteps(s: EnrollState): EnrollStep[] {
   const steps: EnrollStep[] = []
-  if (s.route && s.formUrl) steps.push('form')
+  // OB（高校生）はフォーム・支払いなし
+  if (s.route && s.route !== 'ob' && s.formUrl) steps.push('form')
   if (s.route === 'new' && s.paymentUrl) steps.push('payment')
   if (s.hasGuide) steps.push('guide')
   steps.push('children', 'notify')

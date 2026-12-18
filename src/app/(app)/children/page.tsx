@@ -59,7 +59,7 @@ export default async function ChildrenPage() {
               ))}
             </ul>
           )}
-          <NewChildForm />
+          <NewChildForm highOnly={enroll.route === 'ob'} />
           <p className="hint mt-2">
             ご夫婦など2人目の保護者は、ここで同じお子さんを登録せず、下の「家族を招待」から招待してください。同じお子さんにつながります。
           </p>

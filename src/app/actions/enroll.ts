@@ -50,6 +50,8 @@ export async function registerNewChild(fd: FormData): Promise<{ error?: string }
   const v = parsed.data
   // BANDから移行する人は、会費の支払い一覧に苗字が載っている子だけ登録できる
   const [me] = await sql<{ join_route: string | null }[]>`select join_route from profiles where id = ${user.id}`
+  // OB（高校生）の招待から来た人は、高校生のお子さんだけ登録できる
+  if (me?.join_route === 'ob' && !(v.grade >= 10 && v.grade <= 12)) return { error: 'OBの招待では、高校生（高1〜高3）のお子さんを登録してください' }
   if (me?.join_route === 'existing') {
     const roster = await migrationRoster()
     if (roster.length > 0 && !surnameMatches(v.full_name, roster))

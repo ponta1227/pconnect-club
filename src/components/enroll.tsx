@@ -138,7 +138,7 @@ export function InitialCredits({ kid }: { kid: SetupKid }) {
 }
 
 /** 新規入会: お子さんの名前を入力して登録 */
-export function NewChildForm() {
+export function NewChildForm({ highOnly = false }: { highOnly?: boolean }) {
   const [pending, start] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [key, setKey] = useState(0)
@@ -166,8 +166,8 @@ export function NewChildForm() {
       </label>
       <label className="block">
         <span className="label">学年</span>
-        <select name="grade" className="input" defaultValue="3">
-          {GRADE_OPTIONS.map((g) => (
+        <select name="grade" className="input" defaultValue={highOnly ? '10' : '3'}>
+          {GRADE_OPTIONS.filter((g) => !highOnly || (g.value >= 10 && g.value <= 12)).map((g) => (
             <option key={g.value} value={g.value}>{g.label}</option>
           ))}
         </select>
