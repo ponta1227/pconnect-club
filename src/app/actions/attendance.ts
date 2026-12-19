@@ -6,7 +6,7 @@ import { assertAdmin, assertAdult, requireUser } from '@/lib/auth'
 import { sql } from '@/lib/db'
 import { adminIds, canActForChild, eventTargetChildIds } from '@/lib/access'
 import { notifyLater } from '@/lib/notify'
-import { isRegularDay, kidPlan, loadPractice, practiceEnded } from '@/lib/makeup'
+import { expectedAttendees, isRegularDay, kidPlan, loadPractice, practiceCapacity, practiceEnded } from '@/lib/makeup'
 
 const uuid = z.string().uuid()
 const Weekdays = z.array(z.number().int().min(0).max(6)).max(7)
@@ -46,7 +46,15 @@ export async function joinExtra(eventId: string, childId: string) {
 
   // 参加曜日1日の子と休会中の子は、振替を1回使う
   const usesCredit = !e.self_practice && (plan === 'weekly1' || plan === 'leave')
+  const capacity = await practiceCapacity(e.id)
   await sql.begin(async (tx) => {
+    // 定員のある練習は、同時に申し込まれても超えないように予定の行をロックしてから数える（管理者は超えて登録できる）
+    if (capacity != null && !user.isAdmin) {
+      await tx`select id from events where id = ${e.id} for update`
+      const already = (await tx`select 1 from practice_extras where event_id = ${e.id} and child_id = ${childId}`).length > 0
+      if (!already && (await expectedAttendees(e.id)).length >= capacity)
+        throw new Error(`この練習は定員（${capacity}人）に達しているため、参加できません`)
+    }
     // 同じ子の振替を同時に使われないように、子どもの行をロック
     await tx`select id from children where id = ${childId} for update`
     const [exists] = await tx`select 1 from practice_extras where event_id = ${e.id} and child_id = ${childId}`

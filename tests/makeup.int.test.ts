@@ -321,3 +321,35 @@ describe('高校生と休会中', () => {
     await att.setWeekdays(t.lv, [1]) // 解除すると保護者が曜日を選べる
   })
 })
+
+describe('練習の定員', () => {
+  it('土曜日の志木市民体育館は19人。定員に達すると保護者は参加できず、管理者は登録できる', async () => {
+    const [type] = await db<{ id: string }[]>`select id from event_types where uses_arrival order by sort limit 1`
+    const [shiki] = await db<{ id: string }[]>`insert into venues (name) values ('志木市民体育館') returning id`
+    // 2026-12-26 は土曜日、12-27 は日曜日
+    const mk = async (date: string, cap: number | null) =>
+      (await db<{ id: string }[]>`
+        insert into events (type_id, title, starts_at, ends_at, venue_id, capacity)
+        values (${type.id}, '練習', ${date + 'T18:30:00+09:00'}::timestamptz, ${date + 'T20:30:00+09:00'}::timestamptz, ${shiki.id}, ${cap})
+        returning id`)[0].id
+    expect(await makeup.practiceCapacity(await mk('2027-12-25', null))).toBe(19) // 土曜
+    expect(await makeup.practiceCapacity(await mk('2027-12-26', null))).toBe(null) // 日曜
+
+    const ev = await mk('2027-12-27', null) // 月曜。もともと来る子の数＋1を定員にする
+    const base = (await makeup.expectedAttendees(ev)).length
+    await db`update events set capacity = ${base + 1} where id = ${ev}`
+    const kids: string[] = []
+    for (const n of ['ていいん1', 'ていいん2']) {
+      const [k] = await db<{ id: string }[]>`insert into children (full_name, kana, grade) values (${n}, ${n}, 11) returning id`
+      await db`insert into guardian_children (profile_id, child_id, status) values (${ids.parentB}, ${k.id}, 'approved')`
+      kids.push(k.id)
+    }
+    as('parentB')
+    await att.joinExtra(ev, kids[0])
+    await att.joinExtra(ev, kids[0]) // 同じ子をもう一度押しても大丈夫
+    await expect(att.joinExtra(ev, kids[1])).rejects.toThrow(`定員（${base + 1}人）`)
+    as('admin')
+    await att.joinExtra(ev, kids[1])
+    expect(await makeup.practiceSeats(ev)).toEqual({ capacity: base + 1, count: base + 2 })
+  })
+})

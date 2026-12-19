@@ -5,7 +5,7 @@ import { sql } from '@/lib/db'
 import { eventTargetChildIds, myChildren } from '@/lib/access'
 import { getEvent, mapUrl } from '@/lib/events'
 import { attachmentsFor } from '@/lib/files'
-import { expectedAttendees, practiceEnded, practiceKidsFor } from '@/lib/makeup'
+import { expectedAttendees, practiceCapacity, practiceEnded, practiceKidsFor } from '@/lib/makeup'
 import { rsvpOpen } from '@/lib/event-rules'
 import { fmtDate, fmtDateFull, fmtDateTime, fmtTime } from '@/lib/time'
 import { Linkify, Page, PageHeader } from '@/components/ui'
@@ -94,6 +94,7 @@ export default async function EventPage({ params }: PageProps<'/events/[id]'>) {
   const guests = e.uses_arrival && user.isAdmin ? await guestArrivals([id]) : []
   const absenceKids = e.uses_arrival ? await practiceKidsFor(e, mine, fmtTime) : []
   const expected = e.uses_arrival && user.isAdmin && !cancelled ? await expectedAttendees(id) : []
+  const capacity = e.uses_arrival && !cancelled ? await practiceCapacity(id) : null
   const ended = practiceEnded(e)
   const adminKids =
     e.uses_arrival && user.isAdmin && !cancelled
@@ -285,6 +286,10 @@ export default async function EventPage({ params }: PageProps<'/events/[id]'>) {
         {e.uses_arrival && user.isAdmin && !cancelled && (
           <section className="card p-4">
             <h3 className="mb-2 text-lg font-bold">参加予定 {expected.length}人（管理者のみ）</h3>
+            {capacity != null && <p className="mb-2 text-sm font-semibold">定員 <span className="num">{capacity}</span>人</p>}
+            {capacity != null && expected.length >= capacity && (
+              <p className="mb-2 text-sm text-danger">定員に達しているため、保護者の画面からは「振替で参加」「参加する」ができません。管理者の登録は定員をこえてもできます。</p>
+            )}
             {expected.length === 0 ? (
               <p className="text-sm text-muted">参加曜日を設定している子がいません。</p>
             ) : (

@@ -152,6 +152,8 @@ export type PracticeKid = {
   balance: number
   arrived: string | null
   report: { kind: 'absent' | 'late' | 'early'; at_time: string; reason: string } | null
+  /** 定員に達していればその人数（このときは新しく参加できない） */
+  full: number | null
 }
 
 /** ある練習についての、指定した子どもたちの状況（参加曜日か・振替での参加・残り回数・到着・欠席連絡） */
@@ -162,7 +164,7 @@ export async function practiceKidsFor(
 ): Promise<PracticeKid[]> {
   if (kids.length === 0) return []
   const ids = kids.map((k) => k.id)
-  const [rows, balances] = await Promise.all([
+  const [rows, balances, seats] = await Promise.all([
     sql<{ id: string; weekdays: number[]; grade: number; on_leave: boolean; arrived_at: Date | null; uses_credit: boolean | null; kind: 'absent' | 'late' | 'early' | null; at_time: string | null; reason: string | null }[]>`
       select c.id, c.weekdays, c.grade, c.on_leave,
         (select arrived_at from arrivals a where a.event_id = ${e.id} and a.child_id = c.id and a.cancelled_at is null) as arrived_at,
@@ -172,6 +174,7 @@ export async function practiceKidsFor(
       left join absence_reports ar on ar.event_id = ${e.id} and ar.child_id = c.id
       where c.id = any(${ids}::uuid[])`,
     creditBalances(ids),
+    practiceSeats(e.id),
   ])
   return kids.map((k) => {
     const r = rows.find((x) => x.id === k.id)
@@ -188,8 +191,32 @@ export async function practiceKidsFor(
       balance: balances.get(k.id) ?? 0,
       arrived: r?.arrived_at ? fmtArrival(r.arrived_at) : null,
       report: r?.kind ? { kind: r.kind, at_time: r.at_time ?? '', reason: r.reason ?? '' } : null,
+      full: seats && seats.count >= seats.capacity ? seats.capacity : null,
     }
   })
+}
+
+/**
+ * 練習の定員。予定に定員（events.capacity）があればそれ、なければ
+ * 「土曜日の志木市民体育館」は会場が狭いので19人まで。それ以外は上限なし（null）。
+ * 参加曜日の子はもともと参加なので止めない。定員で止めるのは「振替で参加」「参加する」（都度参加・高校生・自主練）だけ。
+ */
+export const SMALL_VENUES: { venue: string; dow: number; capacity: number }[] = [{ venue: '志木市民体育館', dow: 6, capacity: 19 }]
+
+export async function practiceCapacity(eventId: string): Promise<number | null> {
+  const [e] = await sql<{ capacity: number | null; starts_at: Date; venue: string | null }[]>`
+    select e.capacity, e.starts_at, v.name as venue from events e left join venues v on v.id = e.venue_id where e.id = ${eventId}`
+  if (!e) return null
+  if (e.capacity) return e.capacity
+  const dow = jstParts(e.starts_at).dow
+  return SMALL_VENUES.find((s) => s.dow === dow && s.venue === e.venue)?.capacity ?? null
+}
+
+/** 定員と、いまの参加予定の人数（定員がなければ null） */
+export async function practiceSeats(eventId: string): Promise<{ capacity: number; count: number } | null> {
+  const capacity = await practiceCapacity(eventId)
+  if (capacity == null) return null
+  return { capacity, count: (await expectedAttendees(eventId)).length }
 }
 
 /** 管理者向け: ある練習に参加予定の子（参加曜日の子＋追加で参加する子−欠席連絡のあった子） */

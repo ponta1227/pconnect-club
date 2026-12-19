@@ -20,6 +20,8 @@ export type AbsenceKid = {
   extra: { uses_credit: boolean } | null
   /** 振替の残り */
   balance: number
+  /** 定員に達していればその人数 */
+  full?: number | null
 }
 
 const KINDS = [
@@ -99,6 +101,8 @@ export function AbsenceRows({ eventId, eventLabel, kids, tone = 'plain', ended =
                     {chip('ok', k.extra.uses_credit ? '振替で参加' : '参加')}
                     {!ended && button('取り消す', () => run(() => leaveExtra(eventId, k.id)), { aria: `${k.full_name} の参加を取り消す` })}
                   </>
+                ) : k.full && !ended && k.plan !== 'none' ? (
+                  chip('muted', <>定員（<span className="num">{k.full}</span>人）に達しています</>)
                 ) : k.self ? (
                   ended ? chip('muted', '自主練') : button('参加する', () => run(() => joinExtra(eventId, k.id)), { aria: `${k.full_name} この自主練に参加する`, strong: true })
                 ) : k.plan === 'high' ? (
