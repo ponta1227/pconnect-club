@@ -221,3 +221,23 @@ describe('練習日程のまとめ入力', () => {
     await expect(schedule.updatePractice({ eventId: first.id, start: '19:00', end: '18:00', venueId: null, notify: false })).rejects.toThrow('終了は開始より後')
   })
 })
+
+describe('部内締め後の申し込み確認（管理者）', () => {
+  it('部内締めを過ぎて参加者がいる大会はホームに出て、「申し込みました」で消える。保護者は押せない', async () => {
+    const [type] = await db<{ id: string }[]>`select id from event_types where uses_rsvp order by sort limit 1`
+    const [e] = await db<{ id: string }[]>`
+      insert into events (type_id, title, starts_at, member_deadline, created_by)
+      values (${type.id}, '申込確認テスト大会', now() + interval '10 days', now() - interval '1 hour', ${ids.admin}) returning id`
+    const titles = async () => (await todo.getAdminStatus()).entryChecks.map((x) => x.title)
+    expect(await titles()).not.toContain('申込確認テスト大会') // 参加者がいないうちは出さない
+    await db`insert into rsvps (event_id, child_id, status) values (${e.id}, ${ids.kid3}, 'going')`
+    expect(await titles()).toContain('申込確認テスト大会')
+    as('parentB')
+    await expect(events.setEntryDone(e.id, true)).rejects.toThrow()
+    as('admin')
+    await events.setEntryDone(e.id, true)
+    expect(await titles()).not.toContain('申込確認テスト大会')
+    await events.setEntryDone(e.id, false)
+    expect(await titles()).toContain('申込確認テスト大会')
+  })
+})

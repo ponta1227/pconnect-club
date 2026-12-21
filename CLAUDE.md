@@ -26,6 +26,7 @@
 - 出ない大会はホームのカードの「非表示」（`hideRsvpTodo` → `rsvp_hidden` テーブル）。やること・締切リマインド・催促から外れ、紐づくお知らせは既読になる。回答は変えないので、予定やお知らせからあとで参加できる。
 - 参加費の徴収は `rsvps.paid` / `payment_note`（管理者のみ）。大会の画面の参加者ごとに「参加費 未徴収／✓ 徴収済み」ボタン（`PaymentCell`）と「徴収済み N / M人」。キャンセル待ちには出さない。
 - 欠席・遅刻・早退は `src/components/absence.tsx`（下から出るシート）。管理者は練習の予定画面の「欠席・振替を登録（管理者）」（`AdminAttendanceForm`）で、どの子の欠席・遅刻・早退・振替での参加も代わりに登録でき、一覧の「取消」で戻せる（`reportAbsence`・`joinExtra`・`withdrawAbsence`・`leaveExtra` は管理者なら全員分可）。
+- 部内締めを過ぎて参加者（going）がいて、まだ「申し込みました」（`events.entry_done_at`、`setEntryDone`）が押されていない大会は、管理者のホームのいちばん上にオレンジの枠「大会に申し込みましたか？」で出る（`getAdminStatus().entryChecks`）。大会の画面でも押せる・取り消せる。
 - 大会を登録すると掲示板のお知らせ（`posts.event_id`）が自動で作られる。回答するとそのお知らせは既読になる。
 - 練習日程は `/admin/schedule`（`src/app/actions/schedule.ts`、「いつもの練習」は `practice_slots` テーブル）。
 - 色は「卓球台の青（brand）＝骨組み」「ボールのオレンジ（ball）＝対応が必要なところだけ」。時刻・人数などの数字には `.num` クラスを付ける。

@@ -7,6 +7,7 @@ import {
   cancelEvent,
   deleteEvent,
   reopenEvent,
+  setEntryDone,
   answerRsvp,
   nudgeUnanswered,
   setPayment,
@@ -154,6 +155,29 @@ export function CancelArrivalButton({ arrivalId, name }: { arrivalId: string; na
     >
       取消
     </button>
+  )
+}
+
+/** 管理者: 大会に申し込んだかの印 */
+export function EntryDoneButton({ eventId, done, compact = false }: { eventId: string; done: boolean; compact?: boolean }) {
+  const [pending, start] = useTransition()
+  const [error, setError] = useState('')
+  const toggle = () =>
+    start(async () => {
+      try {
+        setError('')
+        await setEntryDone(eventId, !done)
+      } catch (e) {
+        setError(e instanceof Error ? e.message : '保存できませんでした')
+      }
+    })
+  return (
+    <>
+      <button type="button" className={done ? 'btn-secondary btn-sm' : compact ? 'btn-primary btn-sm' : 'btn-primary'} disabled={pending} onClick={toggle}>
+        {done ? '申込済みを取り消す' : '申し込みました'}
+      </button>
+      {error && <p className="text-sm text-danger">{error}</p>}
+    </>
   )
 }
 

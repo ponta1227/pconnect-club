@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import postgres from 'postgres'
 import { addDaysJst, agreeTerms, finishOnboarding, loginAs, newUser, setEmailCode, todayDow, todayJst } from './helpers'
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土']
@@ -879,5 +880,17 @@ test.describe.serial('主要フロー', () => {
     await ob.getByRole('button', { name: '大場一郎 この練習に参加する' }).click()
     await expect(ob.getByRole('button', { name: /大場一郎.*取り消す/ })).toBeVisible()
     await ctx.close()
+  })
+
+  test('部内締めを過ぎた大会は、管理者のホームに「申し込みましたか？」が出る', async () => {
+    const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://app:app@localhost:5432/pconnect_test', { max: 1, onnotice: () => {} })
+    await db`update events set member_deadline = now() - interval '1 hour' where title = '市民大会'`
+    await db.end()
+    await admin.setViewportSize({ width: 390, height: 844 })
+    await admin.goto('/')
+    const box = admin.getByRole('region', { name: '大会の申し込みの確認' })
+    await expect(box.getByText('市民大会')).toBeVisible()
+    await box.getByRole('button', { name: '申し込みました' }).click()
+    await expect(admin.getByRole('region', { name: '大会の申し込みの確認' })).toHaveCount(0)
   })
 })

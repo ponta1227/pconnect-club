@@ -41,6 +41,7 @@ export type EventDetail = EventListItem & {
   meet_place: string
   fee_note: string
   entry_deadline: Date | null
+  entry_done_at: Date | null
   allow_companions: boolean
   venue_id: string | null
   venue_address: string | null
@@ -90,7 +91,7 @@ export async function getEvent(id: string): Promise<EventDetail | null> {
     select e.id, e.title, e.starts_at, e.ends_at, e.all_day, e.status, e.type_id,
       t.name as type_name, t.color as type_color, t.uses_rsvp, t.uses_arrival, e.self_practice,
       v.name as venue_name, v.address as venue_address, e.venue_id, e.venue_text,
-      e.member_deadline, e.entry_deadline, e.capacity, e.allow_companions,
+      e.member_deadline, e.entry_deadline, e.entry_done_at, e.capacity, e.allow_companions,
       e.note, e.meet_time, e.meet_place, e.fee_note, e.series_id, e.created_at, e.updated_at,
       (select count(*)::int from rsvps r where r.event_id = e.id and r.status = 'going') as going,
       (select count(*)::int from rsvps r where r.event_id = e.id and r.status = 'waitlist') as waitlist,

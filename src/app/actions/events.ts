@@ -251,6 +251,17 @@ export async function cancelEvent(id: string, urgent: boolean) {
   refresh()
 }
 
+/** 管理者: 大会に申し込んだ印をつける／外す（部内締め後のホームの確認表示が消える） */
+export async function setEntryDone(id: string, done: boolean) {
+  const user = await requireUser()
+  assertAdmin(user)
+  const eventId = uuid.parse(id)
+  await sql`
+    update events set entry_done_at = ${done ? sql`now()` : null}, entry_done_by = ${done ? user.id : null}
+    where id = ${eventId}`
+  refresh()
+}
+
 export async function reopenEvent(id: string) {
   const user = await requireUser()
   assertAdmin(user)

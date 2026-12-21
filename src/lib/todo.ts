@@ -143,10 +143,12 @@ export type AdminStatus = {
   approvals: number
   events: { id: string; title: string; starts_at: Date; member_deadline: Date | null; going: number; declined: number; unanswered: number }[]
   posts: { id: string; title: string; published_at: Date; unread: number; target: number }[]
+  /** 部内締めを過ぎたのに「申し込みました」が押されていない大会（参加者がいるもの） */
+  entryChecks: { id: string; title: string; starts_at: Date; member_deadline: Date; entry_deadline: Date | null; going: number }[]
 }
 
 export async function getAdminStatus(): Promise<AdminStatus> {
-  const [[a], events, posts] = await Promise.all([
+  const [[a], events, posts, entryChecks] = await Promise.all([
     sql<{ n: number }[]>`
       select (select count(*)::int from guardian_children where status = 'pending')
            + (select count(*)::int from child_accounts where status = 'pending') as n`,
@@ -169,6 +171,15 @@ export async function getAdminStatus(): Promise<AdminStatus> {
         coalesce((select array_agg(class_id) from post_classes pc where pc.post_id = p.id), '{}') as class_ids
       from posts p where p.published_at > now() - interval '14 days'
       order by p.published_at desc limit 4`,
+    sql<AdminStatus['entryChecks']>`
+      select * from (
+        select e.id, e.title, e.starts_at, e.member_deadline, e.entry_deadline,
+          (select count(*)::int from rsvps r where r.event_id = e.id and r.status = 'going') as going
+        from events e join event_types t on t.id = e.type_id
+        where t.uses_rsvp and e.status = 'active' and e.entry_done_at is null
+          and e.member_deadline is not null and e.member_deadline <= now() and e.starts_at > now()
+      ) x where going > 0
+      order by coalesce(entry_deadline, starts_at)`,
   ])
   const postStatus = await Promise.all(
     posts.map(async (p) => {
@@ -176,7 +187,7 @@ export async function getAdminStatus(): Promise<AdminStatus> {
       return { id: p.id, title: p.title, published_at: p.published_at, unread: unread.length, target }
     }),
   )
-  return { approvals: a.n, events, posts: postStatus }
+  return { approvals: a.n, events, posts: postStatus, entryChecks }
 }
 
 /** 投稿をまだ読んでいない保護者・家族（対象クラスの保護者＋管理者） */

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { EntryDoneButton } from '@/components/event-panels'
 import { requireUser } from '@/lib/auth'
 import { sql } from '@/lib/db'
 import { eventTargetChildIds } from '@/lib/access'
@@ -151,6 +152,36 @@ export default async function HomePage() {
             </span>
           </Link>
         ))}
+
+        {admin && admin.entryChecks.length > 0 && (
+          <section className="space-y-2 rounded-2xl border-2 border-ball bg-ball-soft p-4" aria-label="大会の申し込みの確認">
+            <h2 className="text-lg font-bold">大会に申し込みましたか？（管理者）</h2>
+            <p className="text-sm">部内締めを過ぎた大会です。申し込みが済んだら「申し込みました」を押すと、ここから消えます。</p>
+            <ul className="space-y-2">
+              {admin.entryChecks.map((e) => (
+                <li key={e.id} className="rounded-xl bg-white p-3">
+                  <Link href={`/events/${e.id}`} className="block">
+                    <span className="block font-bold">{e.title}</span>
+                    <span className="block text-sm text-muted">
+                      <span className="num">{fmtDate(e.starts_at)}</span>・参加 <span className="num">{e.going}</span>人
+                      {e.entry_deadline && (
+                        <>
+                          ・申込締切 <span className="num">{fmtDate(e.entry_deadline)}</span>
+                        </>
+                      )}
+                    </span>
+                  </Link>
+                  <div className="mt-2 flex items-center gap-2">
+                    <EntryDoneButton eventId={e.id} done={false} compact />
+                    <Link href={`/events/${e.id}`} className="btn-secondary btn-sm">
+                      参加者を見る
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {!user.isChild && !user.isAdmin && kids.length === 0 &&
           (links.pending > 0 ? (

@@ -14,7 +14,7 @@ import { IconMap } from '@/components/icons'
 import { RsvpRows } from '@/components/rsvp'
 import { AbsenceRows } from '@/components/absence'
 import { guestArrivals } from '@/lib/guests'
-import { AdminAttendanceForm, LeaveExtraButton, WithdrawAbsenceButton, AdminChildPicker, CancelArrivalButton, EventAdminActions, PaymentCell, UnansweredList } from '@/components/event-panels'
+import { AdminAttendanceForm, LeaveExtraButton, WithdrawAbsenceButton, AdminChildPicker, CancelArrivalButton, EntryDoneButton, EventAdminActions, PaymentCell, UnansweredList } from '@/components/event-panels'
 
 export const metadata = { title: '予定' }
 
@@ -237,6 +237,14 @@ export default async function EventPage({ params }: PageProps<'/events/[id]'>) {
               )}
               {e.entry_deadline && <span className="block">大会の申込締切: {fmtDateTime(e.entry_deadline)}</span>}
             </p>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              {e.entry_done_at ? (
+                <span className="chip-ok">✓ 大会に申込済み（{fmtDate(e.entry_done_at)}）</span>
+              ) : (
+                <span className="text-muted">大会への申し込み: まだ</span>
+              )}
+              <EntryDoneButton eventId={id} done={!!e.entry_done_at} compact />
+            </div>
             <div>
               <h4 className="mb-2 text-sm font-bold">まだ何もしていない {unanswered.length}人</h4>
               <UnansweredList eventId={id} kids={unanswered} />
