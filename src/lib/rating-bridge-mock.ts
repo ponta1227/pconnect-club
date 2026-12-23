@@ -15,6 +15,7 @@ function store() {
       { id: 5, name: '佐藤', rating: 1200, affiliation: 'P-CONNECT', label: '', annual_registered: 0 },
       { id: 7, name: '田中次郎', rating: 1300, affiliation: '朝霞西小', label: '', annual_registered: 0 },
       { id: 6, name: '高橋OB', rating: 1900, affiliation: '個人', label: 'OB', annual_registered: 0 },
+      { id: 8, name: '佐々木 健', rating: 1500, affiliation: '個人', label: '現役', annual_registered: 0 },
     ],
     sessions: [],
     seq: 100,

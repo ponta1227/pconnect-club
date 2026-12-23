@@ -1,5 +1,6 @@
 import 'server-only'
 import { sql } from './db'
+import { bridgeConfigured, ratingBridge } from './rating-bridge'
 
 // BANDから移行する人の確認（会費の支払い一覧に載っている人だけ登録できる）。
 // 苗字が合えばよい。表記ゆれ（髙/高、﨑/崎、澤/沢 など）はそろえてから比べる。
@@ -35,6 +36,25 @@ export function surnameMatches(entered: string, roster: string[]): boolean {
     while (common < Math.min(r.length, whole.length) && r[common] === whole[common]) common++
     return common >= 2
   })
+}
+
+/** 名簿のほかに、BANDから移行できる高校生: pconnect.jp でこのラベルが付いている選手 */
+export const MIGRATION_PLAYER_LABELS = ['現役', 'OB']
+
+/**
+ * 高校生のお子さんが、pconnect.jp で「現役」か「OB」のラベルの選手と同じ名前か（スペース・表記ゆれは無視）。
+ * pconnect.jp に届かないときは false（名簿にないので止める）。
+ */
+export async function labeledPlayerMatches(fullName: string): Promise<boolean> {
+  if (!bridgeConfigured()) return false
+  const want = normalizeName(fullName)
+  try {
+    const lists = await Promise.all(MIGRATION_PLAYER_LABELS.map((l) => ratingBridge.playersWithLabel(l)))
+    return lists.some((ps) => ps.some((p) => normalizeName(p.name) === want))
+  } catch (e) {
+    console.error('labeledPlayerMatches', e)
+    return false
+  }
 }
 
 export async function migrationRoster(): Promise<string[]> {

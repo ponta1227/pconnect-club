@@ -7,7 +7,7 @@ import { assertAdmin, assertAdult, requireUser } from '@/lib/auth'
 import { sql } from '@/lib/db'
 import { adminIds } from '@/lib/access'
 import { notifyLater } from '@/lib/notify'
-import { migrationRoster, namesFromPaymentCsv, surnameMatches } from '@/lib/migration-roster'
+import { migrationRoster, namesFromPaymentCsv, surnameMatches, labeledPlayerMatches } from '@/lib/migration-roster'
 import { nextEnrollStep } from '@/lib/enroll'
 
 // 入会の流れ（招待リンクから参加した保護者）
@@ -54,7 +54,9 @@ export async function registerNewChild(fd: FormData): Promise<{ error?: string }
   if (me?.join_route === 'ob' && !(v.grade >= 10 && v.grade <= 12)) return { error: 'OBの招待では、高校生（高1〜高3）のお子さんを登録してください' }
   if (me?.join_route === 'existing') {
     const roster = await migrationRoster()
-    if (roster.length > 0 && !surnameMatches(v.full_name, roster))
+    const highSchool = v.grade >= 10 && v.grade <= 12
+    // 高校生は、名簿になくても pconnect.jp で「現役」「OB」の選手と同じ名前なら通す
+    if (roster.length > 0 && !surnameMatches(v.full_name, roster) && !(highSchool && (await labeledPlayerMatches(v.full_name))))
       return {
         error:
           'BANDから移行する方の名簿に、このお名前が見つかりませんでした。お手数ですが、クラブ（P-CONNECT Jr. の管理者）にお問い合わせください。苗字と名前の間にスペースを入れると見つかる場合があります。',

@@ -466,6 +466,16 @@ describe('BANDから移行する人の名簿', () => {
     }
     expect((await enroll.registerNewChild(fd('佐藤 花子'))).error).toMatch(/お問い合わせください/)
     expect(await enroll.registerNewChild(fd('山崎 次郎'))).not.toHaveProperty('error')
+    // 名簿にない高校生でも、pconnect.jp で「現役」「OB」の選手と同じ名前なら通る（小中学生は通らない）
+    const hs = (name: string, grade = '11') => {
+      const f = fd(name)
+      f.set('grade', grade)
+      return f
+    }
+    expect((await enroll.registerNewChild(hs('佐々木健', '8'))).error).toMatch(/お問い合わせください/)
+    expect((await enroll.registerNewChild(hs('佐々木 次郎'))).error).toMatch(/お問い合わせください/)
+    expect(await enroll.registerNewChild(hs('佐々木健'))).not.toHaveProperty('error')
+    expect(await enroll.registerNewChild(hs('高橋OB', '12'))).not.toHaveProperty('error')
 
     // 新規入会の人は確認しない
     as('parentB')
